@@ -1,7 +1,7 @@
+
 User-agent: *
 Allow: /
-Disallow: /login.html
-Disallow: /register.html
 Disallow: /api/
 
 Sitemap: https://www.ilovemeow.in/sitemap.xml
+
