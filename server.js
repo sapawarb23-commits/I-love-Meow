@@ -1,6 +1,6 @@
 // server.js — the entire backend. Built on Node's built-in http module
 // (no Express — it isn't installable here without npm registry access).
-// Every route below reads from and writes to a real SQLite database.
+// Every route below reads from and writes to the Neon PostgreSQL database.
 // There is no mock data anywhere in this file.
 import 'dotenv/config';
 console.log("Cloudinary:", process.env.CLOUDINARY_CLOUD_NAME);
