@@ -23,7 +23,7 @@ COPY package.json ./
 # Install from package.json so the image can resolve the PostgreSQL driver.
 # The lockfile is regenerated in the build environment until it is refreshed
 # and committed from a developer machine.
-RUN npm install --omit=dev --no-audit --no-fund
+RUN npm ci --omit=dev --no-audit --no-fund
 
 # ---------- runtime ----------
 FROM node:${NODE_VERSION} AS runtime
