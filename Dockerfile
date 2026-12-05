@@ -1,3 +1,4 @@
+
 # syntax=docker/dockerfile:1
 
 # ---------------------------------------------------------------------------
@@ -19,10 +20,10 @@ WORKDIR /app
 
 RUN apk add --no-cache python3 make g++
 
-COPY package.json ./
-# Install from package.json so the image can resolve the PostgreSQL driver.
-# The lockfile is regenerated in the build environment until it is refreshed
-# and committed from a developer machine.
+# Copy both package files so npm ci uses the committed lockfile.
+COPY package.json package-lock.json ./
+
+# Install production dependencies using the lockfile.
 RUN npm ci --omit=dev --no-audit --no-fund
 
 # ---------- runtime ----------
@@ -35,7 +36,7 @@ ENV NODE_ENV=production \
 RUN mkdir -p /app/data && chown -R node:node /app
 
 COPY --chown=node:node --from=deps /app/node_modules ./node_modules
-COPY --chown=node:node package.json ./
+COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node server.js db.js auth.js validate.js security.js games.js breeds.js ./
 COPY --chown=node:node health.js logger.js metrics.js redis.js rateLimit.js sentry.js cloudinary.js ./
 COPY --chown=node:node public ./public
