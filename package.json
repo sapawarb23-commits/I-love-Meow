@@ -11,9 +11,7 @@
     "dev": "node --watch server.js",
     "docker:build": "docker build -t i-love-meow:local .",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down",
-    "backup": "bash scripts/backup.sh",
-    "restore": "bash scripts/restore.sh"
+    "docker:down": "docker compose down"
   },
   "description": "I Love Meow — a cat community platform using Neon PostgreSQL for persistent application data.",
   "dependencies": {
