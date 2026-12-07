@@ -2,8 +2,8 @@ name: PostgreSQL off-site backup
 
 on:
   schedule:
-    # 02:00 IST daily (20:30 UTC previous day)
-    - cron: "30 20 * * *"
+    # Every 6 hours (UTC). GitHub may delay scheduled runs during high load.
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 permissions:
