@@ -55,10 +55,15 @@
     allow_ad_personalization_signals: false
   });
 
-  var tagScript = document.createElement('script');
-  tagScript.async = true;
-  tagScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(measurementId);
-  document.head.appendChild(tagScript);
+  var tagLoaded = false;
+  function loadGoogleTag() {
+    if (tagLoaded) return;
+    tagLoaded = true;
+    var tagScript = document.createElement('script');
+    tagScript.async = true;
+    tagScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(measurementId);
+    document.head.appendChild(tagScript);
+  }
 
   var trackingEnabled = consent === 'accepted';
   var banner;
@@ -103,6 +108,13 @@
   }, true);
 
   // Record that a non-text control changed, but never its selected value.
+  document.addEventListener('focusin', function (event) {
+    var target = event.target;
+    if (target && target.matches && target.matches('input, textarea, select, [contenteditable="true"]')) {
+      trackInteraction('focus', target.tagName.toLowerCase());
+    }
+  }, true);
+
   document.addEventListener('change', function (event) {
     var target = event.target;
     if (!target || !target.matches) return;
@@ -149,12 +161,18 @@
       ad_personalization: 'denied'
     });
     removeBanner();
-    if (trackingEnabled) sendPageView();
+    if (trackingEnabled) {
+      loadGoogleTag();
+      sendPageView();
+    }
   }
 
   function showConsentBanner() {
     if (consent !== 'unknown') {
-      if (trackingEnabled) sendPageView();
+      if (trackingEnabled) {
+        loadGoogleTag();
+        sendPageView();
+      }
       return;
     }
 
