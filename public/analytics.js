@@ -68,6 +68,48 @@
   var trackingEnabled = consent === 'accepted';
   var banner;
 
+  // Also measure same-origin API usage by broad resource group and outcome.
+  // Request URLs beyond the resource name, headers, bodies and response data are never sent.
+  if (typeof window.fetch === 'function') {
+    var originalFetch = window.fetch;
+    window.fetch = function (input, init) {
+      var requestUrl = typeof input === 'string' ? input : (input && input.url) || '';
+      var requestMethod = (init && init.method) || (input && input.method) || 'GET';
+      var resource = '';
+      try {
+        var parsedUrl = new URL(requestUrl, window.location.origin);
+        if (parsedUrl.origin === window.location.origin && parsedUrl.pathname.indexOf('/api/') === 0) {
+          var parts = parsedUrl.pathname.split('/').filter(Boolean);
+          resource = parts[1] || 'unknown';
+          if (!/^[a-z0-9_-]{1,32}$/i.test(resource)) resource = 'other';
+        }
+      } catch (error) {}
+
+      var request = originalFetch.apply(this, arguments);
+      if (!resource) return request;
+
+      return request.then(function (response) {
+        if (trackingEnabled) {
+          gtag('event', 'ilm_api_action', {
+            api_resource: resource,
+            http_method: String(requestMethod).toUpperCase(),
+            outcome: response.ok ? 'success' : 'error'
+          });
+        }
+        return response;
+      }, function (error) {
+        if (trackingEnabled) {
+          gtag('event', 'ilm_api_action', {
+            api_resource: resource,
+            http_method: String(requestMethod).toUpperCase(),
+            outcome: 'network_error'
+          });
+        }
+        throw error;
+      });
+    };
+  }
+
   function sendPageView() {
     if (!trackingEnabled) return;
     gtag('event', 'page_view', {
