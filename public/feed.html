@@ -237,6 +237,7 @@
               },
             });
 
+            if (window.ilmTrack) window.ilmTrack('feed', 'reply_created');
             slot.innerHTML = '';
             refreshFn();
 
@@ -254,6 +255,7 @@
             method: 'POST'
           });
 
+          if (window.ilmTrack) window.ilmTrack('feed', 'comment_pinned');
           refreshFn();
 
         } catch (err) {
@@ -367,6 +369,7 @@
 
       if (!showing && !loaded) {
         loaded = true;
+        if (window.ilmTrack) window.ilmTrack('feed', 'comment_created');
         await refreshThread(card, meow);
       }
     });
@@ -583,6 +586,7 @@
       composerImageUrl = '';
       composerUploader.reset();
 
+      if (window.ilmTrack) window.ilmTrack('feed', 'post_created');
       Meow.toast('Meow posted! +5 Meowment Points');
 
     } catch (err) {
