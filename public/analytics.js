@@ -131,6 +131,23 @@
     gtag('event', 'ilm_interaction', params);
   }
 
+  // Explicit feature events use developer-authored labels only. Never pass user text,
+  // account identifiers, URLs, file names, or form values to this function.
+  window.ilmTrack = function (feature, action, details) {
+    if (!trackingEnabled) return;
+    if (!/^[a-z0-9_-]{1,32}$/i.test(feature) || !/^[a-z0-9_-]{1,40}$/i.test(action)) return;
+    var params = { page_path: pagePath, feature: feature, action: action };
+    if (details && typeof details === 'object') {
+      if (['success','error','cancelled'].indexOf(details.outcome) !== -1) params.outcome = details.outcome;
+      if (typeof details.score === 'number' && isFinite(details.score)) params.score = Math.max(0, Math.round(details.score));
+      if (typeof details.duration_seconds === 'number' && isFinite(details.duration_seconds)) params.duration_seconds = Math.max(0, Math.round(details.duration_seconds));
+      if (['easy','normal','hard','default'].indexOf(details.difficulty) !== -1) params.difficulty = details.difficulty;
+      if (['focus','break'].indexOf(details.phase) !== -1) params.phase = details.phase;
+      if (['fish','berry','cookie','wave','dance','sit','highfive','feed','play','pet','sleep','scratch','butterfly','yarn','water','black','white','cap','bow','none'].indexOf(details.item) !== -1) params.item = details.item;
+    }
+    gtag('event', 'ilm_feature_action', params);
+  };
+
   function getSafeControlId(element) {
     var node = element && element.closest ? element.closest('[data-analytics-id]') : null;
     if (!node) return undefined;
