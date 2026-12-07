@@ -565,8 +565,8 @@ const Meow = {
       btn.addEventListener('click', async () => {
         picker.classList.remove('open');
         try {
-          if (window.ilmTrack) window.ilmTrack('feed', 'reaction_added', { item: ['fish','berry','cookie'].indexOf(btn.dataset.type) !== -1 ? btn.dataset.type : undefined });
           const { reactions } = await this.api(`/api/meows/${meowId}/react`, { method: 'POST', body: { type: btn.dataset.type } });
+          if (window.ilmTrack) window.ilmTrack('feed', 'reaction_added');
           const fresh = document.createElement('div');
           fresh.innerHTML = this.reactionBarHtml(reactions);
           const newBar = fresh.firstElementChild;
