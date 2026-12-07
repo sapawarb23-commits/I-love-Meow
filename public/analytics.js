@@ -1,18 +1,19 @@
 // Google Analytics 4 for I Love Meow.
-// Only runs on the production domain. Query strings and URL fragments are
-// deliberately omitted from page_location and page_referrer to avoid sending
-// usernames or other potentially personal values in URLs to Google Analytics.
+// Tracks page views and anonymous interaction categories, never user-entered content.
+// Only runs on the production domain. URL query strings and fragments are omitted.
 (function () {
   'use strict';
 
   var measurementId = 'G-8CJ0ZY9Q8S';
   var allowedHosts = ['www.ilovemeow.in', 'ilovemeow.in'];
+  var consentKey = 'ilm_analytics_consent';
 
   if (allowedHosts.indexOf(window.location.hostname) === -1) return;
   if (window.__ilmAnalyticsInitialized) return;
   window.__ilmAnalyticsInitialized = true;
 
   var pageLocation = window.location.origin + window.location.pathname;
+  var pagePath = window.location.pathname;
   var pageReferrer = '';
 
   try {
@@ -30,8 +31,23 @@
   }
   window.gtag = gtag;
 
+  // Do not store analytics cookies or send analytics until the visitor opts in.
+  var consent = 'unknown';
+  try {
+    consent = localStorage.getItem(consentKey) || 'unknown';
+  } catch (error) {}
+
+  gtag('consent', 'default', {
+    analytics_storage: consent === 'accepted' ? 'granted' : 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+    wait_for_update: 500
+  });
+
   gtag('js', new Date());
   gtag('config', measurementId, {
+    send_page_view: false,
     page_location: pageLocation,
     page_referrer: pageReferrer,
     page_title: document.title,
@@ -43,4 +59,135 @@
   tagScript.async = true;
   tagScript.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(measurementId);
   document.head.appendChild(tagScript);
+
+  var trackingEnabled = consent === 'accepted';
+  var banner;
+
+  function sendPageView() {
+    if (!trackingEnabled) return;
+    gtag('event', 'page_view', {
+      page_location: pageLocation,
+      page_referrer: pageReferrer,
+      page_title: document.title
+    });
+  }
+
+  function trackInteraction(action, elementType, controlId) {
+    if (!trackingEnabled) return;
+    var params = {
+      page_path: pagePath,
+      interaction_type: action,
+      element_type: elementType
+    };
+    // Only explicit, developer-authored identifiers are sent; never text or values.
+    if (controlId) params.control_id = controlId;
+    gtag('event', 'ilm_interaction', params);
+  }
+
+  function getSafeControlId(element) {
+    var node = element && element.closest ? element.closest('[data-analytics-id]') : null;
+    if (!node) return undefined;
+    var value = node.getAttribute('data-analytics-id') || '';
+    return /^[a-z0-9_-]{1,40}$/i.test(value) ? value : undefined;
+  }
+
+  // Delegated listeners cover static and dynamically-rendered controls, including
+  // navigation, feed actions, games/canvas, Mochi, study controls and dialogs.
+  document.addEventListener('click', function (event) {
+    var target = event.target && event.target.closest
+      ? event.target.closest('button, a, [role="button"], [data-interact], canvas, summary')
+      : null;
+    if (!target) return;
+    var type = target.tagName ? target.tagName.toLowerCase() : 'control';
+    trackInteraction('click', type, getSafeControlId(target));
+  }, true);
+
+  // Record that a non-text control changed, but never its selected value.
+  document.addEventListener('change', function (event) {
+    var target = event.target;
+    if (!target || !target.matches) return;
+    if (target.matches('select, input[type="checkbox"], input[type="radio"], input[type="range"]')) {
+      trackInteraction('change', target.tagName.toLowerCase(), getSafeControlId(target));
+    }
+  }, true);
+
+  // Form submissions are counted without collecting field values, names or contents.
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    trackInteraction('submit', 'form', getSafeControlId(form));
+  }, true);
+
+  // Capture meaningful scroll milestones once per page, without recording scroll position.
+  var scrollMilestones = {25:false, 50:false, 75:false, 90:false};
+  function checkScrollDepth() {
+    var doc = document.documentElement;
+    var max = Math.max(1, doc.scrollHeight - window.innerHeight);
+    var percent = Math.round((window.scrollY / max) * 100);
+    [25, 50, 75, 90].forEach(function (milestone) {
+      if (!scrollMilestones[milestone] && percent >= milestone) {
+        scrollMilestones[milestone] = true;
+        if (trackingEnabled) {
+          gtag('event', 'scroll_depth', {page_path: pagePath, percent_scrolled: milestone});
+        }
+      }
+    });
+  }
+  window.addEventListener('scroll', checkScrollDepth, {passive:true});
+
+  function removeBanner() {
+    if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+    banner = null;
+  }
+
+  function setConsent(choice) {
+    try { localStorage.setItem(consentKey, choice); } catch (error) {}
+    trackingEnabled = choice === 'accepted';
+    gtag('consent', 'update', {
+      analytics_storage: trackingEnabled ? 'granted' : 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied'
+    });
+    removeBanner();
+    if (trackingEnabled) sendPageView();
+  }
+
+  function showConsentBanner() {
+    if (consent !== 'unknown') {
+      if (trackingEnabled) sendPageView();
+      return;
+    }
+
+    banner = document.createElement('section');
+    banner.setAttribute('role', 'dialog');
+    banner.setAttribute('aria-live', 'polite');
+    banner.setAttribute('aria-label', 'Analytics privacy choices');
+    banner.style.cssText = 'position:fixed;z-index:99999;left:16px;right:16px;bottom:16px;max-width:680px;margin:0 auto;padding:16px 18px;background:#fff8f0;color:#34251f;border:1px solid #ead8ca;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.18);font:14px/1.5 system-ui,sans-serif';
+    var message = document.createElement('p');
+    message.textContent = 'Help us improve I Love Meow? Optional analytics measure page visits and feature interactions. We do not send post text, messages, passwords, form values or account identifiers to Google.';
+    message.style.margin = '0 0 12px';
+    var actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap';
+    var accept = document.createElement('button');
+    accept.type = 'button';
+    accept.textContent = 'Allow analytics';
+    accept.style.cssText = 'padding:9px 14px;border:0;border-radius:10px;background:#ff914d;color:#24160e;font-weight:700;cursor:pointer';
+    accept.addEventListener('click', function () { setConsent('accepted'); });
+    var reject = document.createElement('button');
+    reject.type = 'button';
+    reject.textContent = 'Essential only';
+    reject.style.cssText = 'padding:9px 14px;border:1px solid #cdb9aa;border-radius:10px;background:transparent;color:inherit;font-weight:600;cursor:pointer';
+    reject.addEventListener('click', function () { setConsent('rejected'); });
+    actions.appendChild(accept);
+    actions.appendChild(reject);
+    banner.appendChild(message);
+    banner.appendChild(actions);
+    document.body.appendChild(banner);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', showConsentBanner, {once:true});
+  } else {
+    showConsentBanner();
+  }
 })();
