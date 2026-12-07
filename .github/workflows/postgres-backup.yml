@@ -22,15 +22,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install PostgreSQL client and age
+      - name: Install PostgreSQL client, age, and AWS CLI
         run: |
           sudo apt-get update
-          sudo apt-get install --yes postgresql-client age
-
-      - name: Install AWS CLI
-        run: |
-          python3 -m pip install --user awscli
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          sudo apt-get install --yes postgresql-client age awscli
 
       - name: Create and verify encrypted off-site backup
         env:
