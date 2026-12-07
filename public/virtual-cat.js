@@ -57,6 +57,7 @@
     button.disabled = true;
     try {
       bondState = await Meow.api('/api/virtual-cat/bond/restore', { method: 'POST' });
+      if (window.ilmTrack) window.ilmTrack('mochi', 'pawprint_bond_restored');
       renderBond(); message(bondState.greeting, 'LOVED'); heart(); speak('welcome', true); playSound('arrive');
     } catch (err) {
       $('bond-greeting').textContent = err.message;
@@ -69,6 +70,7 @@
     button.disabled = true;
     try {
       bondState = await Meow.api('/api/virtual-cat/bond/start-fresh', { method: 'POST' });
+      if (window.ilmTrack) window.ilmTrack('mochi', 'pawprint_bond_restarted');
       renderBond(); message(bondState.greeting, 'CURIOUS');
     } catch (err) {
       $('bond-greeting').textContent = err.message;
@@ -113,7 +115,7 @@
     if(kind==='water'){tone(620,0,.3,'sine',.018,500);tone(740,.2,.3,'sine',.015,620);}
   }
   const soundButton=$('sound-toggle');
-  soundButton?.addEventListener('click',()=>{soundEnabled=!soundEnabled;soundButton.textContent=soundEnabled?'🔊 Sound on':'🔇 Sound off';soundButton.setAttribute('aria-pressed',String(soundEnabled));if(soundEnabled)playSound('arrive');});
+  soundButton?.addEventListener('click',()=>{soundEnabled=!soundEnabled;soundButton.textContent=soundEnabled?'🔊 Sound on':'🔇 Sound off';soundButton.setAttribute('aria-pressed',String(soundEnabled));if(window.ilmTrack)window.ilmTrack('mochi',soundEnabled?'sound_enabled':'sound_disabled');if(soundEnabled)playSound('arrive');});
 
   const palettes = {
     black:{outline:'#17151d',body:'#292630',shade:'#201e27',light:'#514b5b',highlight:'#777080',ear:'#e88fa5',muzzle:'#f1d9d5',eye:'#f5d66f',shine:'#fff8dc',nose:'#e98da5'},
@@ -243,8 +245,8 @@
     save();
   }
   $('cat-name').addEventListener('input',e=>{state.name=e.target.value.slice(0,18);save();});
-  document.querySelectorAll('.cat-choice').forEach(b=>b.addEventListener('click',()=>{state.cat=b.dataset.cat;render();message(state.name+' has a new look!','CURIOUS');}));
-  document.querySelectorAll('.accessory-choice').forEach(b=>b.addEventListener('click',()=>{state.accessory=b.dataset.accessory;render();message('Looking stylish, '+state.name+'!','HAPPY');heart();}));
+  document.querySelectorAll('.cat-choice').forEach(b=>b.addEventListener('click',()=>{state.cat=b.dataset.cat;render();message(state.name+' has a new look!','CURIOUS');if(window.ilmTrack)window.ilmTrack('mochi','cat_style_selected',{item:b.dataset.cat});}));
+  document.querySelectorAll('.accessory-choice').forEach(b=>b.addEventListener('click',()=>{state.accessory=b.dataset.accessory;render();message('Looking stylish, '+state.name+'!','HAPPY');heart();if(window.ilmTrack)window.ilmTrack('mochi','accessory_selected',{item:b.dataset.accessory});}));
   document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{
     pet.classList.remove('sleeping');
     switch(b.dataset.action){
