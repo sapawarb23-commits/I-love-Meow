@@ -11,7 +11,7 @@ Never store production data in the Render container filesystem, a Git commit, a 
 ## Backup layers
 
 1. **Neon point-in-time history:** useful for very recent mistakes. On the Neon Free plan, the history window is limited to 6 hours. It is not a long-term backup.
-2. **Independent encrypted backup:** the GitHub Actions workflow `.github/workflows/postgres-backup.yml` runs daily at 02:00 IST and can also be started manually. It creates a PostgreSQL custom-format dump, validates it, encrypts it with age, uploads it to a separate Cloudflare R2 bucket, and checks that the object exists.
+2. **Independent encrypted backup:** the GitHub Actions workflow `.github/workflows/postgres-backup.yml` runs every 6 hours and can also be started manually. It creates a PostgreSQL custom-format dump, validates it, encrypts it with age, uploads it to a separate Cloudflare R2 bucket, and checks that the object exists.
 3. **Retention:** configure the R2 bucket lifecycle to expire backup objects after 30 days. Do not configure lifecycle deletion until at least one successful backup and restore test have been completed.
 
 The automated backup workflow is not active until all required GitHub Actions secrets have been configured. A green workflow run is required before claiming backup protection is operational.
