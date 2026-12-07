@@ -305,6 +305,7 @@
               body: { body: val }
             });
 
+            if (window.ilmTrack) window.ilmTrack('feed', 'comment_edited');
             refreshFn();
 
           } catch (err) {
@@ -323,6 +324,7 @@
             method: 'DELETE'
           });
 
+          if (window.ilmTrack) window.ilmTrack('feed', 'comment_deleted');
           refreshFn();
 
         } catch (err) {
@@ -425,6 +427,7 @@
             method: 'DELETE'
           });
 
+          if (window.ilmTrack) window.ilmTrack('feed', 'post_deleted');
           card.remove();
 
         } catch (err) {
