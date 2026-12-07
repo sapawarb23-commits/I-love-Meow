@@ -395,6 +395,7 @@
     state.happiness=Math.min(100,state.happiness+8);message('YOU FOUND MOCHI!! Best seeker ever! 💗','EXCITED');
     $('game-status').textContent='🎉 You found her! +8 happiness';react('💗','purr');playSound('arrive');heart();render();
     unlockMilestone('first_hide_seek','You found Mochi in your first hide-and-seek game!');
+    if (window.ilmTrack) window.ilmTrack('mochi', 'hide_seek_completed');
   });
   $('butterfly-game-btn').addEventListener('click',()=>{
     butterflyGameActive=true;
@@ -410,6 +411,7 @@
     $('game-status').textContent='🦋 Caught it! Mochi is delighted (+10 happiness).';
     diaryNote('🦋 You caught a butterfly together!');message('Mochi did a tiny happy hop!','EXCITED');react('🦋','yarn');playSound('play');render();
     unlockMilestone('first_butterfly','You caught your first butterfly together!');
+    if (window.ilmTrack) window.ilmTrack('mochi', 'butterfly_game_completed');
   });
 
   $('photo-mode-btn').addEventListener('click',()=>{
