@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script defer src="/analytics.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Account — I Love Meow</title>
@@ -99,6 +100,7 @@
       const result = await Meow.api('/api/users/' + encodeURIComponent(account.user.id) + '/follow', {
         method: account.is_following ? 'DELETE' : 'POST'
       });
+      if (window.ilmTrack) window.ilmTrack('community', result.is_following ? 'account_followed' : 'account_unfollowed');
       account.is_following = result.is_following;
       account.followers = result.followers;
       document.getElementById('account-followers').textContent = result.followers;

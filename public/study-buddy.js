@@ -53,6 +53,7 @@
         diary('🏅 You completed your first study session together!');
       }
       save(); renderStats();
+      if (window.ilmTrack) window.ilmTrack('study_buddy', 'focus_session_completed', { phase: 'focus', duration_seconds: 1500 });
       $('study-message').innerHTML = '<span class="encouragement-paw">🎉</span><span><b>You did it! Mochi is so proud!</b><small>Time for a little break. You earned it. ♡</small></span>';
       phase = 'break'; remaining = durations.break;
     } else {
@@ -70,10 +71,12 @@
     if (running) {
       remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       running = false; stopClock();
+      if (window.ilmTrack) window.ilmTrack('study_buddy', 'timer_paused', { phase: phase });
       $('study-message').innerHTML = '<span class="encouragement-paw">🐾</span><span><b>Paused. No rush!</b><small>Mochi saved your place. Take your time.</small></span>';
       render(); return;
     }
     running = true; deadline = Date.now() + remaining * 1000;
+    if (window.ilmTrack) window.ilmTrack('study_buddy', phase === 'focus' ? 'focus_started' : 'break_started', { phase: phase });
     $('study-message').innerHTML = phase === 'focus'
       ? '<span class="encouragement-paw">🐾</span><span><b>Tiny study paws at work!</b><small>You can do this. Mochi believes in you. ♡</small></span>'
       : '<span class="encouragement-paw">☕</span><span><b>Enjoy your little break.</b><small>Stretch, hydrate and rest your eyes.</small></span>';
@@ -81,14 +84,17 @@
   });
   $('study-reset-btn').addEventListener('click', () => {
     stopClock(); running = false; phase = 'focus'; remaining = durations.focus;
+    if (window.ilmTrack) window.ilmTrack('study_buddy', 'timer_reset');
     $('study-message').innerHTML = '<span class="encouragement-paw">🌸</span><span><b>Fresh page, fresh start.</b><small>Mochi believes in you! ♡</small></span>';
     render();
   });
   $('focus-mode-btn').addEventListener('click', () => {
     stopClock(); running = false; phase = 'focus'; remaining = durations.focus; render();
+    if (window.ilmTrack) window.ilmTrack('study_buddy', 'mode_selected', { phase: 'focus' });
   });
   $('break-mode-btn').addEventListener('click', () => {
     stopClock(); running = false; phase = 'break'; remaining = durations.break; render();
+    if (window.ilmTrack) window.ilmTrack('study_buddy', 'mode_selected', { phase: 'break' });
   });
   $('study-tip').textContent = tips[Math.floor(Math.random() * tips.length)];
   renderStats(); render();

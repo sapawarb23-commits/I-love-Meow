@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script defer src="/analytics.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Profile — I Love Meow</title>
@@ -329,6 +330,7 @@
         },
       });
 
+      if (window.ilmTrack) window.ilmTrack('profile', 'cat_profile_created');
       e.target.reset();
       Meow.toast('Cat profile created 🐾');
       loadCats();
@@ -427,6 +429,7 @@
         });
 
         Meow.user = user;
+        if (window.ilmTrack) window.ilmTrack('profile', 'avatar_updated');
 
         const store = localStorage.getItem('ilm_token')
           ? localStorage
@@ -466,6 +469,7 @@
         });
 
         Meow.user = user;
+        if (window.ilmTrack) window.ilmTrack('profile', 'cover_updated');
 
         const store = localStorage.getItem('ilm_token')
           ? localStorage

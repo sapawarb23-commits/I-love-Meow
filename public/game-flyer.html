@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script defer src="/analytics.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -631,6 +632,7 @@
       });
 
       sessionId = session_id;
+      if (window.ilmTrack) window.ilmTrack('games', 'game_started', { difficulty: 'default' });
 
     } catch (err) {
       Meow.toast(err.message);
@@ -652,6 +654,7 @@
     if (state !== 'playing') return;
 
     state = 'paused';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_paused');
     cancelAnimationFrame(rafId);
 
     document.getElementById('overlay-pause').style.display = 'flex';
@@ -661,6 +664,7 @@
     if (state !== 'paused') return;
 
     state = 'playing';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_resumed');
     lastTs = 0;
 
     document.getElementById('overlay-pause').style.display = 'none';
@@ -671,6 +675,7 @@
   function quitToStart() {
     cancelAnimationFrame(rafId);
     state = 'idle';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_quit');
 
     document.getElementById('overlay-pause').style.display = 'none';
     document.getElementById('overlay-start').style.display = 'flex';
@@ -717,6 +722,7 @@
       }
 
       Meow.user = result.user;
+      if (window.ilmTrack) window.ilmTrack('games', 'game_completed', { score: finalScore, duration_seconds: durationMs / 1000, difficulty: 'default' });
 
     } catch (err) {
       document.getElementById('end-rewards').textContent =

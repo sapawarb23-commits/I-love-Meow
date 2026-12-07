@@ -566,6 +566,7 @@ const Meow = {
         picker.classList.remove('open');
         try {
           const { reactions } = await this.api(`/api/meows/${meowId}/react`, { method: 'POST', body: { type: btn.dataset.type } });
+          if (window.ilmTrack) window.ilmTrack('feed', 'reaction_added');
           const fresh = document.createElement('div');
           fresh.innerHTML = this.reactionBarHtml(reactions);
           const newBar = fresh.firstElementChild;
