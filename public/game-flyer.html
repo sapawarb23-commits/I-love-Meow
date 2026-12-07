@@ -632,6 +632,7 @@
       });
 
       sessionId = session_id;
+      if (window.ilmTrack) window.ilmTrack('games', 'game_started', { difficulty: 'default' });
 
     } catch (err) {
       Meow.toast(err.message);
@@ -640,6 +641,7 @@
 
     reset();
     state = 'playing';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_resumed');
     lastTs = 0;
     startedAt = performance.now();
 
@@ -653,6 +655,7 @@
     if (state !== 'playing') return;
 
     state = 'paused';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_paused');
     cancelAnimationFrame(rafId);
 
     document.getElementById('overlay-pause').style.display = 'flex';
@@ -672,6 +675,7 @@
   function quitToStart() {
     cancelAnimationFrame(rafId);
     state = 'idle';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_quit');
 
     document.getElementById('overlay-pause').style.display = 'none';
     document.getElementById('overlay-start').style.display = 'flex';
@@ -718,6 +722,7 @@
       }
 
       Meow.user = result.user;
+      if (window.ilmTrack) window.ilmTrack('games', 'game_completed', { score: finalScore, duration_seconds: durationMs / 1000, difficulty: 'default' });
 
     } catch (err) {
       document.getElementById('end-rewards').textContent =
