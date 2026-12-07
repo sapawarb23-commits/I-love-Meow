@@ -11,8 +11,7 @@ name: ilovemeow
 # Add observability:
 #   docker compose --profile observability up --build
 #
-# Add Postgres (only useful once db.js is migrated off SQLite — see
-# .env.example and README):
+# Add the bundled local PostgreSQL service (configure DATABASE_URL in .env):
 #   docker compose --profile postgres up --build
 #
 # Everything at once:

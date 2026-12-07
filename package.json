@@ -11,14 +11,12 @@
     "dev": "node --watch server.js",
     "docker:build": "docker build -t i-love-meow:local .",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down",
-    "backup": "bash scripts/backup.sh",
-    "restore": "bash scripts/restore.sh"
+    "docker:down": "docker compose down"
   },
-  "description": "I Love Meow — a real, running social platform for cat lovers. Persistence uses the `sqlite3` package (stable, ships prebuilt binaries — no node:sqlite, no native build tools required on Railway/Docker/Linux). The optional dependencies below power production infrastructure (Redis-backed rate limiting/caching, Prometheus metrics, Sentry error tracking) and are only imported if installed and configured via env vars — the app runs fine without any of them.",
+  "description": "I Love Meow — a cat community platform using Neon PostgreSQL for persistent application data.",
   "dependencies": {
     "dotenv": "^17.4.2",
-    "sqlite3": "^5.1.7"
+    "pg": "^8.16.3"
   },
   "optionalDependencies": {
     "@sentry/node": "^8.42.0",

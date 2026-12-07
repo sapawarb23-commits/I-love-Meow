@@ -1,9 +1,8 @@
 // server.js — the entire backend. Built on Node's built-in http module
 // (no Express — it isn't installable here without npm registry access).
-// Every route below reads from and writes to a real SQLite database.
+// Every route below reads from and writes to the Neon PostgreSQL database.
 // There is no mock data anywhere in this file.
 import 'dotenv/config';
-console.log("Cloudinary:", process.env.CLOUDINARY_CLOUD_NAME);
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -115,21 +114,16 @@ route('POST', '/api/auth/register', async (req, res) => {
   const username = V.username(body.username);
   const email = V.email(body.email);
   const password = V.password(body.password);
-  console.log("===== REGISTER REQUEST =====");
-console.log("Username:", username);
-console.log("Email:", email);
 
-const existing = await get(
-  'SELECT id FROM users WHERE username = ? OR email = ?',
-  [username, email]
-);
+  const existing = await get(
+    'SELECT id FROM users WHERE username = ? OR email = ?',
+    [username, email]
+  );
 
-console.log("Existing:", existing);
+  if (existing) {
+    throw new ApiError(409, 'ALREADY_EXISTS', 'That username or email is already taken.');
+  }
 
-if (existing) {
-  console.log("Duplicate found!");
-  throw new ApiError(409, 'ALREADY_EXISTS', 'That username or email is already taken.');
-}
   const { hash, salt } = hashPassword(password);
   const id = crypto.randomUUID();
   await run(
@@ -217,14 +211,17 @@ async function attachCounts(meow, viewerId) {
   const rows = await all('SELECT type, COUNT(*) AS c FROM reactions WHERE meow_id = ? GROUP BY type', [meow.id]);
   const counts = {};
   let total = 0;
-  for (const r of rows) { counts[r.type] = r.c; total += r.c; }
+  for (const r of rows) {
+    const count = Number(r.c);
+    counts[r.type] = count;
+    total += count;
+  }
   const mine = viewerId
     ? (await get('SELECT type FROM reactions WHERE meow_id = ? AND user_id = ?', [meow.id, viewerId]))?.type || null
     : null;
-  const meowmentCount = (await get('SELECT COUNT(*) AS c FROM meowments WHERE meow_id = ?', [meow.id])).c;
+  const meowmentCount = Number((await get('SELECT COUNT(*) AS c FROM meowments WHERE meow_id = ?', [meow.id])).c);
   return { ...meow, meowmentCount, reactions: { counts, total, mine } };
 }
-
 route('GET', '/api/feed', async (req, res, params, query) => {
   const viewer = await getAuthedUser(req);
   const requestedLimit = Number.parseInt(query.get('limit') || '20', 10);
@@ -321,8 +318,7 @@ route('POST', '/api/meows/:id/react', async (req, res, params) => {
     await run('DELETE FROM reactions WHERE meow_id = ? AND user_id = ?', [params.id, user.id]);
   } else if (existing) {
     // Switching reaction type — one UPDATE, not a delete+insert round trip.
-    await run('UPDATE reactions SET type = ?, created_at = datetime(\'now\') WHERE meow_id = ? AND user_id = ?', [type, params.id, user.id]);
-  } else {
+await run("UPDATE reactions SET type = ?, created_at = datetime('now') WHERE meow_id = ? AND user_id = ?", [type, params.id, user.id]);  } else {
     await run('INSERT INTO reactions (meow_id, user_id, type) VALUES (?, ?, ?)', [params.id, user.id, type]);
     if (meow.author_id !== user.id) {
       await run('UPDATE users SET meowment_points = meowment_points + 1 WHERE id = ?', [meow.author_id]);
@@ -332,7 +328,11 @@ route('POST', '/api/meows/:id/react', async (req, res, params) => {
   const rows = await all('SELECT type, COUNT(*) AS c FROM reactions WHERE meow_id = ? GROUP BY type', [params.id]);
   const counts = {};
   let total = 0;
-  for (const r of rows) { counts[r.type] = r.c; total += r.c; }
+  for (const r of rows) {
+    const count = Number(r.c);
+    counts[r.type] = count;
+    total += count;
+  }
   const mine = existing && existing.type === type ? null : type;
   sendJson(res, 200, { reactions: { counts, total, mine } });
 });
@@ -416,8 +416,7 @@ route('PATCH', '/api/meowments/:id', async (req, res, params) => {
   const { body } = await readBody(req);
   if (!body || !body.trim()) return sendJson(res, 400, { error: 'Meowment cannot be empty' });
   if (body.length > 500) return sendJson(res, 400, { error: 'Meowment is too long (max 500 characters)' });
-  await run('UPDATE meowments SET body = ?, edited_at = datetime(\'now\') WHERE id = ?', [body.trim(), params.id]);
-  sendJson(res, 200, {
+await run("UPDATE meowments SET body = ?, edited_at = datetime('now') WHERE id = ?", [body.trim(), params.id]);  sendJson(res, 200, {
     meowment: await get(
       `SELECT mm.*, u.username AS author_username, u.avatar_emoji AS author_avatar, u.avatar_url AS author_avatar_url
        FROM meowments mm JOIN users u ON u.id = mm.author_id WHERE mm.id = ?`,
@@ -434,16 +433,14 @@ route('DELETE', '/api/meowments/:id', async (req, res, params) => {
   const meow = await get('SELECT * FROM meows WHERE id = ?', [mm.meow_id]);
   const canDelete = mm.author_id === user.id || (meow && meow.author_id === user.id);
   if (!canDelete) return sendJson(res, 403, { error: 'You can only delete your own Meowments (or ones on your own Meow)' });
-  const hasReplies = (await get('SELECT COUNT(*) AS c FROM meowments WHERE parent_id = ?', [params.id])).c > 0;
+  const hasReplies = Number((await get('SELECT COUNT(*) AS c FROM meowments WHERE parent_id = ?', [params.id])).c) > 0;
   if (hasReplies) {
     // Soft delete so replies underneath keep their place in the thread.
-    await run('UPDATE meowments SET deleted = 1, body = \'\', gif_url = \'\', pinned = 0 WHERE id = ?', [params.id]);
-  } else {
+await run("UPDATE meowments SET deleted = 1, body = '', gif_url = '', pinned = 0 WHERE id = ?", [params.id]);  } else {
     await run('DELETE FROM meowments WHERE id = ?', [params.id]);
   }
   sendJson(res, 200, { ok: true });
 });
-
 route('POST', '/api/meowments/:id/pin', async (req, res, params) => {
   const user = await getAuthedUser(req);
   if (!user) return sendJson(res, 401, { error: 'Not authenticated' });
@@ -451,8 +448,7 @@ route('POST', '/api/meowments/:id/pin', async (req, res, params) => {
   if (!mm || mm.deleted) return sendJson(res, 404, { error: 'Meowment not found' });
   if (mm.parent_id) return sendJson(res, 400, { error: 'Only top-level Meowments can be pinned' });
   const meow = await get('SELECT * FROM meows WHERE id = ?', [mm.meow_id]);
-  if (!meow || meow.author_id !== user.id) return sendJson(res, 403, { error: 'Only the Meow\'s author can pin a comment' });
-  if (mm.pinned) {
+if (!meow || meow.author_id !== user.id) return sendJson(res, 403, { error: "Only the Meow's author can pin a comment" });  if (mm.pinned) {
     await run('UPDATE meowments SET pinned = 0 WHERE id = ?', [params.id]);
     return sendJson(res, 200, { pinned: false });
   }
@@ -536,7 +532,13 @@ route('GET', '/api/users/:id', async (req, res, params) => {
     get('SELECT COUNT(*) AS count FROM follows WHERE follower_id = ?', [params.id]),
     viewer && viewer.id !== params.id ? get('SELECT 1 AS yes FROM follows WHERE follower_id = ? AND followee_id = ?', [viewer.id, params.id]) : Promise.resolve(null),
   ]);
-  sendJson(res, 200, { user: profile, followers: followers.count, following: following.count, is_following: !!viewerFollows, is_self: !!viewer && viewer.id === params.id });
+  sendJson(res, 200, {
+    user: { ...profile, meows_count: Number(profile.meows_count) },
+    followers: Number(followers.count),
+    following: Number(following.count),
+    is_following: !!viewerFollows,
+    is_self: !!viewer && viewer.id === params.id
+  });
 });
 
 route('GET', '/api/users/:id/followers', async (req, res, params) => {
@@ -562,7 +564,7 @@ route('POST', '/api/users/:id/follow', async (req, res, params) => {
   if (tooManyAttempts('follow:' + viewer.id, 60, 60000)) throw new ApiError(429, 'RATE_LIMITED', 'You are following accounts too quickly. Try again soon.');
   await run('INSERT OR IGNORE INTO follows (follower_id, followee_id) VALUES (?, ?)', [viewer.id, params.id]);
   const count = await get('SELECT COUNT(*) AS count FROM follows WHERE followee_id = ?', [params.id]);
-  sendJson(res, 200, { is_following: true, followers: count.count });
+  sendJson(res, 200, { is_following: true, followers: Number(count.count) });
 });
 
 route('DELETE', '/api/users/:id/follow', async (req, res, params) => {
@@ -570,8 +572,9 @@ route('DELETE', '/api/users/:id/follow', async (req, res, params) => {
   if (!viewer) throw new ApiError(401, 'UNAUTHENTICATED', 'Please log in to manage follows.');
   await run('DELETE FROM follows WHERE follower_id = ? AND followee_id = ?', [viewer.id, params.id]);
   const count = await get('SELECT COUNT(*) AS count FROM follows WHERE followee_id = ?', [params.id]);
-  sendJson(res, 200, { is_following: false, followers: count.count });
+  sendJson(res, 200, { is_following: false, followers: Number(count.count) });
 });
+
 // ---- Global search ----
 
 route('GET', '/api/search', async (req, res, params, query) => {
@@ -583,19 +586,19 @@ route('GET', '/api/search', async (req, res, params, query) => {
   const like = `%${q.replace(/[%_]/g, '')}%`;
 
   const users = await all(
-    `SELECT id, username, avatar_emoji, avatar_url, meowment_points FROM users WHERE username LIKE ? ORDER BY meowment_points DESC LIMIT 6`,
+    `SELECT id, username, avatar_emoji, avatar_url, meowment_points FROM users WHERE username ILIKE ? ORDER BY meowment_points DESC LIMIT 6`,
     [like]
   );
   const cats = await all(
     `SELECT cats.id, cats.name, cats.breed, cats.avatar_emoji, u.username AS owner_username
      FROM cats JOIN users u ON u.id = cats.owner_id
-     WHERE cats.name LIKE ? OR cats.breed LIKE ? ORDER BY cats.created_at DESC LIMIT 6`,
+     WHERE cats.name ILIKE ? OR cats.breed ILIKE ? ORDER BY cats.created_at DESC LIMIT 6`,
     [like, like]
   );
   const meows = await all(
     `SELECT m.id, m.caption, m.image_url, m.created_at, u.username AS author_username
      FROM meows m JOIN users u ON u.id = m.author_id
-     WHERE m.caption LIKE ? ORDER BY m.created_at DESC LIMIT 6`,
+     WHERE m.caption ILIKE ? ORDER BY m.created_at DESC LIMIT 6`,
     [like]
   );
 
@@ -637,20 +640,19 @@ route('GET', '/api/virtual-cat/bond', async (req, res) => {
 
   if (!bond.last_visit_date) {
     await run(
-      `UPDATE virtual_cat_bonds SET current_bond = 1, best_bond = MAX(best_bond, 1),
+      `UPDATE virtual_cat_bonds SET current_bond = 1, best_bond = GREATEST(best_bond, 1),
        last_visit_date = ?, updated_at = datetime('now') WHERE user_id = ?`,
       [today, user.id]
     );
     bond = await get('SELECT * FROM virtual_cat_bonds WHERE user_id = ?', [user.id]);
-    return sendJson(res, 200, { ...bond, fish_coins: user.fish_coins, greeting: 'Yayyy! You\'re here! 💗', first_visit: true });
-  }
+return sendJson(res, 200, { ...bond, fish_coins: user.fish_coins, greeting: "Yayyy! You're here! 💗", first_visit: true });  }
 
   if (!bond.pending_recovery && bond.last_visit_date !== today) {
     const daysAway = utcDayDiff(bond.last_visit_date, today);
     if (daysAway === 1) {
       await run(
         `UPDATE virtual_cat_bonds SET current_bond = current_bond + 1,
-         best_bond = MAX(best_bond, current_bond + 1), last_visit_date = ?,
+         best_bond = GREATEST(best_bond, current_bond + 1), last_visit_date = ?,
          updated_at = datetime('now') WHERE user_id = ?`,
         [today, user.id]
       );
@@ -660,7 +662,7 @@ route('GET', '/api/virtual-cat/bond', async (req, res) => {
         await run(
           `UPDATE virtual_cat_bonds SET paw_saves = paw_saves - ?,
            current_bond = current_bond + 1,
-           best_bond = MAX(best_bond, current_bond + 1),
+           best_bond = GREATEST(best_bond, current_bond + 1),
            last_visit_date = ?, updated_at = datetime('now') WHERE user_id = ?`,
           [missedDays, today, user.id]
         );
@@ -683,11 +685,11 @@ route('GET', '/api/virtual-cat/bond', async (req, res) => {
     fish_coins: user.fish_coins,
     greeting: bond.pending_recovery
       ? 'Mochi missed you! Save your bond so we can keep our pawprints together. 🥺'
-      : (bond.current_bond >= 30 ? 'You\'re my favourite human. Always. 💗' : 'WAIT! I REMEMBER YOU!! ❤️')
-  });
+: (bond.current_bond >= 30 ? "You're my favourite human. Always. 💗" : 'WAIT! I REMEMBER YOU!! ❤️')  });
 });
 
-route('POST', '/api/virtual-cat/bond/restore', async (req, res) => {
+
+     route('POST', '/api/virtual-cat/bond/restore', async (req, res) => {
   const user = await getAuthedUser(req);
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
   const today = new Date().toISOString().slice(0, 10);
@@ -697,7 +699,7 @@ route('POST', '/api/virtual-cat/bond/restore', async (req, res) => {
   if (!debit.changes) throw new ApiError(400, 'NOT_ENOUGH_FISH_COINS', 'You need 100 Fish Coins to restore your Pawprint Bond.');
   const restored = await run(
     `UPDATE virtual_cat_bonds SET pending_recovery = 0, last_visit_date = ?,
-     current_bond = current_bond + 1, best_bond = MAX(best_bond, current_bond + 1),
+     current_bond = current_bond + 1, best_bond = GREATEST(best_bond, current_bond + 1),
      updated_at = datetime('now') WHERE user_id = ? AND pending_recovery = 1`,
     [today, user.id]
   );
@@ -719,7 +721,7 @@ route('POST', '/api/virtual-cat/bond/start-fresh', async (req, res) => {
     [user.id]
   );
   await run(
-    `UPDATE virtual_cat_bonds SET current_bond = 1, best_bond = MAX(best_bond, 1),
+    `UPDATE virtual_cat_bonds SET current_bond = 1, best_bond = GREATEST(best_bond, 1),
      last_visit_date = ?, pending_recovery = 0, updated_at = datetime('now')
      WHERE user_id = ?`,
     [today, user.id]
@@ -839,11 +841,11 @@ route('GET', '/api/games/hub', async (req, res) => {
   const user = await getAuthedUser(req);
   if (!user) return sendJson(res, 401, { error: 'Not authenticated' });
 
-  const bestRhythm = (await get(`SELECT MAX(score) AS s FROM game_scores WHERE user_id = ? AND game = 'rhythm'`, [user.id])).s || 0;
-  const bestFlyer = (await get(`SELECT MAX(score) AS s FROM game_scores WHERE user_id = ? AND game = 'flyer'`, [user.id])).s || 0;
-  const totalPlays = (await get(`SELECT COUNT(*) c FROM game_scores WHERE user_id = ?`, [user.id])).c;
-  const totalCoins = (await get(`SELECT COALESCE(SUM(coins_earned),0) c FROM game_scores WHERE user_id = ?`, [user.id])).c;
-  const totalXp = (await get(`SELECT COALESCE(SUM(xp_earned),0) c FROM game_scores WHERE user_id = ?`, [user.id])).c;
+  const bestRhythm = Number((await get(`SELECT MAX(score) AS s FROM game_scores WHERE user_id = ? AND game = 'rhythm'`, [user.id])).s) || 0;
+  const bestFlyer = Number((await get(`SELECT MAX(score) AS s FROM game_scores WHERE user_id = ? AND game = 'flyer'`, [user.id])).s) || 0;
+  const totalPlays = Number((await get(`SELECT COUNT(*) c FROM game_scores WHERE user_id = ?`, [user.id])).c);
+  const totalCoins = Number((await get(`SELECT COALESCE(SUM(coins_earned),0) c FROM game_scores WHERE user_id = ?`, [user.id])).c);
+  const totalXp = Number((await get(`SELECT COALESCE(SUM(xp_earned),0) c FROM game_scores WHERE user_id = ?`, [user.id])).c);
 
   const recentlyPlayed = await all(
     `SELECT game, difficulty, score, max_combo, created_at FROM game_scores WHERE user_id = ? ORDER BY created_at DESC LIMIT 5`,
@@ -891,7 +893,7 @@ route('GET', '/api/breeds', async (req, res, params, query) => {
 route('GET', '/api/breeds/:slug', async (req, res, params) => {
   const breed = getBreed(params.slug);
   if (!breed) throw new ApiError(404, 'NOT_FOUND', 'No breed found with that name.');
-  const catCount = (await get('SELECT COUNT(*) AS c FROM cats WHERE breed = ?', [breed.name])).c;
+  const catCount = Number((await get('SELECT COUNT(*) AS c FROM cats WHERE breed = ?', [breed.name])).c);
   sendJson(res, 200, {
     breed: { ...breed, related: relatedBreedsFor(params.slug).map(({ related, ...rest }) => rest) },
     catsOnPlatform: catCount,
@@ -928,8 +930,7 @@ route('POST', '/api/upload/verify', async (req, res) => {
   const bytes = V.number(body.bytes, { field: 'bytes', min: 0, integer: true });
 
   const publicId = publicIdFromUrl(secure_url);
-  if (!publicId) throw new ApiError(400, 'INVALID_UPLOAD', 'That doesn\'t look like an upload from this app.');
-
+if (!publicId) throw new ApiError(400, 'INVALID_UPLOAD', "That doesn't look like an upload from this app.");
   if (bytes > MAX_BYTES) {
     await deleteAsset(publicId);
     throw new ApiError(413, 'FILE_TOO_LARGE', 'That image is over 10MB even after compression — try a smaller photo.');
@@ -973,8 +974,7 @@ function serveStatic(req, res, pathname) {
   fs.readFile(filePath, (err, data) => {
     if (err) {
       // SPA-ish fallback for clean routes like /feed, /profile
-      const fallback = path.join(PUBLIC_DIR, pathname.replace(/\/$/, '') + '.html');
-      fs.readFile(fallback, (err2, data2) => {
+const fallback = path.join(PUBLIC_DIR, pathname.replace(/\/$/, '') + '.html');      fs.readFile(fallback, (err2, data2) => {
         if (err2) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
           return res.end('Not found');
