@@ -641,7 +641,6 @@
 
     reset();
     state = 'playing';
-    if (window.ilmTrack) window.ilmTrack('games', 'game_resumed');
     lastTs = 0;
     startedAt = performance.now();
 
@@ -665,6 +664,7 @@
     if (state !== 'paused') return;
 
     state = 'playing';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_resumed');
     lastTs = 0;
 
     document.getElementById('overlay-pause').style.display = 'none';
