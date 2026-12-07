@@ -244,18 +244,21 @@
   // ---- Filter event listeners ----
 
   document.getElementById('breed-filter').addEventListener('change', e => {
+    if (window.ilmTrack) window.ilmTrack('explore', 'breed_filter_changed');
     filters.breed = e.target.value;
     syncClearBtn();
     loadExplore();
   });
 
   document.getElementById('color-filter').addEventListener('change', e => {
+    if (window.ilmTrack) window.ilmTrack('explore', 'color_filter_changed');
     filters.color = e.target.value;
     syncClearBtn();
     loadExplore();
   });
 
   document.getElementById('age-filter').addEventListener('change', e => {
+    if (window.ilmTrack) window.ilmTrack('explore', 'age_filter_changed');
     filters.age = e.target.value;
     syncClearBtn();
     loadExplore();
@@ -266,6 +269,7 @@
       document.querySelectorAll('#sort-tabs button').forEach(b => b.classList.remove('active'));
 
       btn.classList.add('active');
+      if (window.ilmTrack) window.ilmTrack('explore', 'sort_changed');
       filters.sort = btn.dataset.sort;
 
       loadExplore();
@@ -284,6 +288,7 @@
     document.getElementById('color-filter').value = '';
     document.getElementById('age-filter').value = '';
 
+    if (window.ilmTrack) window.ilmTrack('explore', 'filters_cleared');
     syncClearBtn();
     loadExplore();
   });
@@ -443,7 +448,7 @@
 
     const q = searchInput.value;
 
-    searchTimer = setTimeout(() => runSearch(q), 350);
+    searchTimer = setTimeout(() => { if (q.trim().length >= 2 && window.ilmTrack) window.ilmTrack('explore', 'search_submitted'); runSearch(q); }, 350);
   });
 
   searchInput.addEventListener('keydown', (e) => {
