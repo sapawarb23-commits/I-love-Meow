@@ -470,6 +470,7 @@
       });
 
       sessionId = session_id;
+      if (window.ilmTrack) window.ilmTrack('games', 'game_started', { difficulty: difficulty });
     } catch (err) {
       Meow.toast(err.message);
       return;
@@ -497,6 +498,7 @@
     if (state !== 'playing') return;
 
     state = 'paused';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_paused');
     pausedAt = performance.now();
     cancelAnimationFrame(rafId);
 
@@ -517,6 +519,7 @@
 
     nextSpawnAt += pauseDuration;
     state = 'playing';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_resumed');
 
     document.getElementById('overlay-pause').style.display = 'none';
     rafId = requestAnimationFrame(loop);
@@ -556,6 +559,7 @@
       }
 
       Meow.user = result.user;
+      if (window.ilmTrack) window.ilmTrack('games', 'game_completed', { score: score, duration_seconds: durationMs / 1000, difficulty: difficulty });
     } catch (err) {
       document.getElementById('end-rewards').textContent =
         "Couldn't save this score — it may have expired.";
@@ -565,6 +569,7 @@
   function quitToStart() {
     cancelAnimationFrame(rafId);
     state = 'idle';
+    if (window.ilmTrack) window.ilmTrack('games', 'game_quit');
 
     document.getElementById('overlay-pause').style.display = 'none';
     document.getElementById('overlay-start').style.display = 'flex';
