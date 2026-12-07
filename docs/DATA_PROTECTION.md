@@ -10,29 +10,29 @@ Never store production data in the Render container filesystem, a Git commit, a 
 
 ## Backup layers
 
-1. **Neon point-in-time history:** useful for very recent mistakes. On the Neon Free plan, the history window is limited to 6 hours. It is not a long-term backup.
-2. **Independent encrypted backup:** the GitHub Actions workflow `.github/workflows/postgres-backup.yml` runs every 6 hours and can also be started manually. It creates a PostgreSQL custom-format dump, validates it, encrypts it with age, uploads it to a separate Cloudflare R2 bucket, and checks that the object exists.
-3. **Retention:** configure the R2 bucket lifecycle to expire backup objects after 30 days. Do not configure lifecycle deletion until at least one successful backup and restore test have been completed.
+1. **Neon point-in-time history:** useful for very recent mistakes. Treat the available history window as plan-dependent and confirm the current limit in the Neon console; it is not a substitute for independent backups.
+2. **Independent encrypted backup:** the GitHub Actions workflow `.github/workflows/postgres-backup.yml` is designed to run every 6 hours and can also be started manually after the workflow is merged to the default branch. It creates a PostgreSQL custom-format dump, validates it, encrypts it with age, uploads it to a separate private Backblaze B2 bucket, and checks that the object exists.
+3. **Retention:** configure B2 bucket lifecycle/versioning so backups are retained for at least 30 days. Do not configure automatic deletion until at least one successful backup and restore test have been completed. Prefer bucket versioning/Object Lock where available and understood; do not assume encryption alone prevents deletion.
 
-The automated backup workflow is not active until all required GitHub Actions secrets have been configured. A green workflow run is required before claiming backup protection is operational.
+The automated backup workflow is not active until the B2 bucket and all required GitHub Actions secrets have been configured, the workflow has been merged to the default branch, and a manual run succeeds. A successful upload is not a full restore test.
 
 ## Required GitHub Actions secrets
 
 - `NEON_BACKUP_DATABASE_URL`: connection string for a dedicated read-only PostgreSQL backup role on the production Neon database. Do not use the application's owner/admin role if a restricted role can perform the dump.
 - `BACKUP_AGE_RECIPIENT`: age public recipient used to encrypt backups.
 - `BACKUP_AGE_IDENTITY`: matching age private identity used by the workflow to verify decryption. Store a separate offline copy securely; losing it makes backups unreadable.
-- `R2_ACCOUNT_ID`
-- `R2_ACCESS_KEY_ID`
-- `R2_SECRET_ACCESS_KEY`
-- `R2_BUCKET`
+- `B2_KEY_ID`: Backblaze B2 application key ID, restricted to this one bucket with the minimum read/write permissions required.
+- `B2_APPLICATION_KEY`: matching Backblaze application key.
+- `B2_BUCKET`: private B2 bucket name.
+- `B2_REGION`: bucket region identifier, such as `us-west-004`.
 
-Use an R2 token restricted to object read/write access for this one backup bucket. Never commit or paste secret values into issues, PRs, source code, or chat.
+Never commit or paste secret values into issues, PRs, source code, or chat. Do not use Cloudflare credentials or a Cloudflare endpoint.
 
 ## Recovery procedure — never overwrite production first
 
 1. Stop and assess the incident. Record the approximate time the loss or corruption began.
-2. If the incident is recent and within Neon's history window, use Neon's historical query/branch tools to inspect the state before considering an in-place restore. A production restore overwrites the selected branch's data and schema.
-3. For an R2 backup, download the encrypted object to a trusted machine, decrypt it using the offline age identity, and validate it with `pg_restore --list`.
+2. If the incident is recent and within Neon's available history window, use Neon's historical query/branch tools to inspect the state before considering an in-place restore. A production restore overwrites the selected branch's data and schema.
+3. For a B2 backup, download the encrypted object to a trusted machine, decrypt it using the offline age identity, and validate it with `pg_restore --list`.
 4. Restore the dump into a **new, isolated Neon recovery branch/database**, never directly into production.
 5. Verify table counts and sample records with an application owner. Check foreign keys and confirm Cloudinary image URLs still resolve.
 6. Decide which records need recovery. Prefer copying missing records into production using a reviewed, transaction-safe procedure. Do not blindly replace the entire production database with an older dump, because that would discard newer posts and user activity.
@@ -59,4 +59,4 @@ If production data appears missing:
 
 ## Current status
 
-This runbook and backup workflow are being added through a draft pull request. Backup automation is **not yet operational** until the R2 bucket, GitHub secrets, successful manual backup, and isolated restore test are complete.
+This protection change is being prepared in a draft pull request. Backup automation is **not yet operational** until a private B2 bucket exists, the GitHub secrets are configured, the workflow is merged to the default branch, a manual backup succeeds, and an isolated restore test is completed.
