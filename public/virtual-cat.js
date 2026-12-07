@@ -255,6 +255,7 @@
     }
     state.level=1+Math.floor((state.happiness+state.hunger+state.energy)/150);
     render();
+    if (window.ilmTrack) window.ilmTrack('mochi', 'care_action', { item: b.dataset.action });
   }));
   function moveTo(clientX){
     const rect=room.getBoundingClientRect();const pct=Math.max(12,Math.min(88,((clientX-rect.left)/rect.width)*100));
@@ -271,9 +272,10 @@
     e.stopPropagation();const item=roomInteractions[object.dataset.interact];if(!item)return;
     walkTo(item.x);state.happiness=Math.max(0,Math.min(100,state.happiness+item.happy));state.energy=Math.max(0,Math.min(100,state.energy+item.energy));
     message(item.text,item.mood);speak('room');react(item.emoji,object.dataset.interact);playSound(item.sound);heart();render();
+    if (window.ilmTrack) window.ilmTrack('mochi', 'room_interaction', { item: object.dataset.interact });
   }));
   room.addEventListener('click',e=>{if(e.target.closest('button'))return;moveTo(e.clientX);});
-  pet.addEventListener('click',e=>{e.stopPropagation();state.happiness=Math.min(100,state.happiness+5);heart();react('♥','purr');message(state.name+' says meow!','LOVED');playSound('pet');pet.classList.add('purring');setTimeout(()=>pet.classList.remove('purring'),1600);render();});
+  pet.addEventListener('click',e=>{e.stopPropagation();state.happiness=Math.min(100,state.happiness+5);heart();react('♥','purr');message(state.name+' says meow!','LOVED');playSound('pet');pet.classList.add('purring');setTimeout(()=>pet.classList.remove('purring'),1600);render();if(window.ilmTrack)window.ilmTrack('mochi','pet_cat');});
   pet.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pet.click();}});
   pet.style.left=state.x+'%';render();
   loadBond();
@@ -362,6 +364,7 @@
     message(state.name+' enjoyed a little treat!','HAPPY');react('♥','fish');playSound('feed');heart();
     if(Object.values(state.treatCounts).reduce((a,b)=>a+b,0)===1) unlockMilestone('first_treat','You shared your first special treat!');
     save();render();renderMochiMemories();
+    if (window.ilmTrack) window.ilmTrack('mochi', 'treat_given', { item: treat });
   }));
 
   document.querySelectorAll('[data-trick]').forEach(button=>button.addEventListener('click',()=>{
@@ -374,12 +377,14 @@
     diaryNote('✨ Mochi learned to '+labels[trick]+'!');
     if(state.tricks.length===4) unlockMilestone('all_tricks','Mochi learned all four tricks!');
     save();renderMochiMemories();
+    if (window.ilmTrack) window.ilmTrack('mochi', 'trick_practiced', { item: trick });
     setTimeout(()=>pet.classList.remove('mochi-trick-'+trick),2600);
   }));
 
   $('hide-seek-btn').addEventListener('click',()=>{
     if(hideSeekActive)return;
     hideSeekActive=true;pet.classList.add('mochi-hiding');
+    if (window.ilmTrack) window.ilmTrack('mochi', 'hide_seek_started');
     $('game-status').textContent='🙈 Mochi is hiding! Tap somewhere in the room to find her!';
     speak('room',true);diaryNote('🙈 Mochi played hide and seek!');
     setTimeout(()=>{if(hideSeekActive){hideSeekActive=false;pet.classList.remove('mochi-hiding');$('game-status').textContent='Mochi peeked out! She was hiding behind the furniture.';}},18000);
@@ -393,6 +398,7 @@
   });
   $('butterfly-game-btn').addEventListener('click',()=>{
     butterflyGameActive=true;
+    if (window.ilmTrack) window.ilmTrack('mochi', 'butterfly_game_started');
     const butterfly=room.querySelector('[data-interact="butterfly"]');
     butterfly.style.left=(15+Math.random()*65)+'%';butterfly.style.top=(12+Math.random()*34)+'%';
     $('game-status').textContent='🦋 Catch the fluttering butterfly! Tap the butterfly in the room!';
@@ -414,6 +420,7 @@
     const blob=new Blob([art],{type:'image/svg+xml'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='mochi-memory.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
     $('game-status').textContent='📸 A little Mochi snapshot has been saved!';
+    if (window.ilmTrack) window.ilmTrack('mochi', 'photo_saved');
     diaryNote('📸 You took a picture of '+state.name+'!');
     unlockMilestone('first_photo','You captured your first Mochi photo!');
   });
