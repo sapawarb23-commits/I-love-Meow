@@ -16,23 +16,21 @@ concurrency:
 jobs:
   backup:
     if: ${{ vars.BACKUPS_ENABLED == 'true' }}
-    name: Dump, encrypt, verify, and upload
+    name: Dump, verify, and upload encrypted backup
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install PostgreSQL client, age, and AWS CLI
+      - name: Install PostgreSQL client and AWS CLI
         run: |
           sudo apt-get update
-          sudo apt-get install --yes postgresql-client age awscli
+          sudo apt-get install --yes postgresql-client awscli
 
-      - name: Create and verify encrypted off-site backup
+      - name: Create and verify off-site backup
         env:
           DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
-          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
-          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
           B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
           B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
