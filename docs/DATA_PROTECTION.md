@@ -14,7 +14,7 @@ Never store production data in the Render container filesystem, a Git commit, a 
 2. **Independent encrypted backup:** the GitHub Actions workflow `.github/workflows/postgres-backup.yml` is designed to run every 6 hours and can also be started manually after the workflow is merged to the default branch. It creates a PostgreSQL custom-format dump, validates it, encrypts it with age, uploads it to a separate private Backblaze B2 bucket, and checks that the object exists.
 3. **Retention:** configure B2 bucket lifecycle/versioning so backups are retained for at least 30 days. Do not configure automatic deletion until at least one successful backup and restore test have been completed. Prefer bucket versioning/Object Lock where available and understood; do not assume encryption alone prevents deletion.
 
-The automated backup workflow is not active until the B2 bucket and all required GitHub Actions secrets have been configured, the workflow has been merged to the default branch, and a manual run succeeds. A successful upload is not a full restore test.
+The automated backup workflow is disabled by default. It remains safely skipped until the repository Actions variable `BACKUPS_ENABLED` is set to `true`. Only enable it after the B2 bucket and all required GitHub Actions secrets have been configured and the workflow has been merged to the default branch. Then run it manually. A successful upload is not a full restore test.
 
 ## Required GitHub Actions secrets
 
@@ -59,4 +59,4 @@ If production data appears missing:
 
 ## Current status
 
-This protection change is being prepared in a draft pull request. Backup automation is **not yet operational** until a private B2 bucket exists, the GitHub secrets are configured, the workflow is merged to the default branch, a manual backup succeeds, and an isolated restore test is completed.
+This protection change is being prepared in a draft pull request. Backup automation is **not yet operational** until a private B2 bucket exists, the GitHub secrets are configured, the workflow is merged to the default branch, `BACKUPS_ENABLED` is set to `true`, a manual backup succeeds, and an isolated restore test is completed.
