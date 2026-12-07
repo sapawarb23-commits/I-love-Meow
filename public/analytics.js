@@ -151,6 +151,30 @@
     banner = null;
   }
 
+  function showPrivacyButton() {
+    if (document.getElementById('ilm-privacy-settings')) return;
+    var button = document.createElement('button');
+    button.id = 'ilm-privacy-settings';
+    button.type = 'button';
+    button.textContent = 'Privacy settings';
+    button.setAttribute('aria-label', 'Change analytics privacy settings');
+    button.style.cssText = 'position:fixed;z-index:99998;right:12px;bottom:12px;padding:7px 10px;border:1px solid #cdb9aa;border-radius:999px;background:#fff8f0;color:#34251f;font:12px system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.12);cursor:pointer';
+    button.addEventListener('click', function () {
+      try { localStorage.removeItem(consentKey); } catch (error) {}
+      consent = 'unknown';
+      trackingEnabled = false;
+      gtag('consent', 'update', {
+        analytics_storage: 'denied',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied'
+      });
+      button.parentNode.removeChild(button);
+      showConsentBanner();
+    });
+    document.body.appendChild(button);
+  }
+
   function setConsent(choice) {
     try { localStorage.setItem(consentKey, choice); } catch (error) {}
     trackingEnabled = choice === 'accepted';
@@ -161,6 +185,7 @@
       ad_personalization: 'denied'
     });
     removeBanner();
+    showPrivacyButton();
     if (trackingEnabled) {
       loadGoogleTag();
       sendPageView();
@@ -169,6 +194,7 @@
 
   function showConsentBanner() {
     if (consent !== 'unknown') {
+      showPrivacyButton();
       if (trackingEnabled) {
         loadGoogleTag();
         sendPageView();
