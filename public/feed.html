@@ -369,7 +369,6 @@
 
       if (!showing && !loaded) {
         loaded = true;
-        if (window.ilmTrack) window.ilmTrack('feed', 'comment_created');
         await refreshThread(card, meow);
       }
     });
@@ -402,6 +401,7 @@
             gif_url: gifUrl || undefined
           },
         });
+        if (window.ilmTrack) window.ilmTrack('feed', 'comment_created');
 
         input.value = '';
         gifInput.value = '';
