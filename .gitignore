@@ -1,2 +1,20 @@
 node_modules/
 .env
+.env.*
+!.env.example
+
+# Never commit live databases, journals, backups, or local data
+/data/*.db
+/data/*.sqlite
+/data/*.sqlite3
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.dump
+*.sql.gz
+*.backup
+/backups/
