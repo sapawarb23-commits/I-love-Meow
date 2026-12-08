@@ -1,0 +1,118 @@
+name: Verify Cloudinary image restore
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_key:
+        description: "Exact image object key in the private B2 backup"
+        required: true
+        type: string
+        default: "cloudinary/assets/ilovemeow/posts/zrrme1xyh9iaqnd5bof5/v1796748066.jpg"
+      manifest_key:
+        description: "Manifest object key from the same successful backup"
+        required: true
+        type: string
+        default: "cloudinary/manifests/manifest-20261208T170612Z.json"
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test:
+    name: Restore one image to an isolated workflow artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install AWS CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes awscli
+
+      - name: Download manifest and restore image from private B2
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          IMAGE_KEY: ${{ inputs.image_key }}
+          MANIFEST_KEY: ${{ inputs.manifest_key }}
+        run: |
+          set -euo pipefail
+
+          for name in B2_KEY_ID B2_APPLICATION_KEY B2_BUCKET B2_REGION IMAGE_KEY MANIFEST_KEY; do
+            if [ -z "${!name:-}" ]; then echo "::error::Missing required setting: $name"; exit 1; fi
+          done
+
+          case "$IMAGE_KEY" in
+            cloudinary/assets/ilovemeow/avatars/*|cloudinary/assets/ilovemeow/covers/*|cloudinary/assets/ilovemeow/posts/*) ;;
+            *) echo "::error::Image key is outside the approved I Love Meow backup folders."; exit 1 ;;
+          esac
+          case "$MANIFEST_KEY" in
+            cloudinary/manifests/manifest-*.json) ;;
+            *) echo "::error::Manifest key is not an approved Cloudinary manifest."; exit 1 ;;
+          esac
+          if [[ "$IMAGE_KEY" == *".."* || "$MANIFEST_KEY" == *".."* ]]; then
+            echo "::error::Path traversal is not allowed."; exit 1
+          fi
+
+          export AWS_ACCESS_KEY_ID="$B2_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_APPLICATION_KEY"
+          export AWS_DEFAULT_REGION="$B2_REGION"
+          export AWS_EC2_METADATA_DISABLED=true
+          ENDPOINT="https://s3.${B2_REGION}.backblazeb2.com"
+
+          mkdir -p restore-test
+          aws s3 cp "s3://${B2_BUCKET}/${MANIFEST_KEY}" restore-test/manifest.json --endpoint-url "$ENDPOINT" --no-progress
+
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const manifest = JSON.parse(await readFile("restore-test/manifest.json", "utf8"));
+          const key = process.env.IMAGE_KEY;
+          const asset = manifest.assets?.find((item) => item.b2_key === key);
+          if (!asset || !/^[a-f0-9]{64}$/.test(asset.sha256)) {
+            throw new Error("The selected image is not present in this manifest or has no valid SHA-256 checksum.");
+          }
+          if (!Number.isSafeInteger(asset.bytes) || asset.bytes <= 0) {
+            throw new Error("Manifest image size is invalid.");
+          }
+          await (await import("node:fs/promises")).writeFile("restore-test/expected.json", JSON.stringify({ sha256: asset.sha256, bytes: asset.bytes, format: asset.format }));
+          console.log(`Manifest match confirmed: ${key} (${asset.bytes} bytes)`);
+          NODE
+
+          EXPECTED_SHA="$(node -p "JSON.parse(require('fs').readFileSync('restore-test/expected.json')).sha256")"
+          EXPECTED_BYTES="$(node -p "JSON.parse(require('fs').readFileSync('restore-test/expected.json')).bytes")"
+
+          aws s3api head-object --bucket "$B2_BUCKET" --key "$IMAGE_KEY" --endpoint-url "$ENDPOINT" --output json > restore-test/object-metadata.json
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const h = JSON.parse(await readFile("restore-test/object-metadata.json", "utf8"));
+          const expected = JSON.parse(await readFile("restore-test/expected.json", "utf8"));
+          if (Number(h.ContentLength) !== expected.bytes) throw new Error("B2 object size does not match the manifest.");
+          if (h.ServerSideEncryption !== "AES256") throw new Error("B2 object is not marked AES256 encrypted.");
+          if (h.Metadata?.sha256 !== expected.sha256) throw new Error("B2 SHA-256 metadata does not match the manifest.");
+          console.log("B2 object metadata, size, checksum metadata, and AES256 encryption verified.");
+          NODE
+
+          aws s3 cp "s3://${B2_BUCKET}/${IMAGE_KEY}" restore-test/restored-image --endpoint-url "$ENDPOINT" --no-progress
+          ACTUAL_BYTES="$(wc -c < restore-test/restored-image | tr -d ' ')"
+          ACTUAL_SHA="$(sha256sum restore-test/restored-image | awk '{print $1}')"
+          test "$ACTUAL_BYTES" = "$EXPECTED_BYTES"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+          MIME="$(file --brief --mime-type restore-test/restored-image)"
+          case "$MIME" in image/*) ;; *) echo "::error::Restored file is not recognized as an image: $MIME"; exit 1 ;; esac
+
+          echo "RESTORE TEST PASSED: downloaded image matches manifest SHA-256 and byte size; detected type: $MIME."
+          echo "Image key: $IMAGE_KEY" >> "$GITHUB_STEP_SUMMARY"
+          echo "Manifest: $MANIFEST_KEY" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: $ACTUAL_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Bytes: $ACTUAL_BYTES" >> "$GITHUB_STEP_SUMMARY"
+          echo "Detected MIME type: $MIME" >> "$GITHUB_STEP_SUMMARY"
+          echo "The restored file is isolated in this workflow run and has not been uploaded to or changed in production."
+
+      - name: Publish isolated restored image as a short-lived test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilovemeow-image-restore-test
+          path: restore-test/restored-image
+          if-no-files-found: error
+          retention-days: 7
