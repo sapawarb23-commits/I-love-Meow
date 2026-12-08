@@ -25,7 +25,7 @@ let pages = 0;
 const auth = Buffer.from(`${apiKey}:${apiSecret}`).toString("base64");
 
 do {
-  const url = new URL(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/image`);
+  const url = new URL(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/image/upload`);
   url.searchParams.set("prefix", "ilovemeow/");
   url.searchParams.set("max_results", "500");
   if (nextCursor) url.searchParams.set("next_cursor", nextCursor);
