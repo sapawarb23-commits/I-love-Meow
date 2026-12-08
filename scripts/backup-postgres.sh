@@ -36,7 +36,7 @@ echo "Checking dump structure..."
 pg_restore --list "$DUMP" >/dev/null
 
 echo "Uploading backup to private Backblaze B2 with SSE-B2 AES-256..."
-aws s3 cp "$DUMP" "s3://$B2_BUCKET/$KEY" --endpoint-url "$ENDPOINT" --sse AES256 --no-progress
+aws s3 cp "$DUMP" "s3://$B2_BUCKET/$KEY" --endpoint-url "$ENDPOINT" --no-progress
 
 echo "Verifying uploaded object, size, and server-side encryption..."
 HEAD_JSON="$(aws s3api head-object --bucket "$B2_BUCKET" --key "$KEY" --endpoint-url "$ENDPOINT" --output json)"
