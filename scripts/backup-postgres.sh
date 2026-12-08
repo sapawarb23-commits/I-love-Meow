@@ -14,8 +14,21 @@ umask 077
 # GitHub secrets can accidentally contain a copied leading/trailing newline.
 # Trim surrounding whitespace without ever printing credential values.
 trim_outer_whitespace() {
-  local value="$1"
-  value="${value#"${value%%[!
+  printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+}
+
+DATABASE_URL="$(trim_outer_whitespace "$DATABASE_URL")"
+B2_KEY_ID="$(trim_outer_whitespace "$B2_KEY_ID")"
+B2_APPLICATION_KEY="$(trim_outer_whitespace "$B2_APPLICATION_KEY")"
+B2_BUCKET="$(trim_outer_whitespace "$B2_BUCKET")"
+B2_REGION="$(trim_outer_whitespace "$B2_REGION")"
+
+# Fail clearly if a credential still contains internal whitespace.
+if [[ "$B2_KEY_ID" =~ [[:space:]] || "$B2_APPLICATION_KEY" =~ [[:space:]] ]]; then
+  echo "ERROR: Backblaze credential secret contains internal whitespace. Re-save it without spaces or line breaks."
+  exit 1
+fi
+
 command -v pg_dump >/dev/null
 command -v pg_restore >/dev/null
 command -v aws >/dev/null
