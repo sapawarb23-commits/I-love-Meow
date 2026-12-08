@@ -1,0 +1,98 @@
+name: Verify Cloudinary image restore (normalized credentials)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_key:
+        description: "Exact image object key in the private B2 backup"
+        required: true
+        type: string
+        default: "cloudinary/assets/ilovemeow/posts/zrrme1xyh9iaqnd5bof5/v1796748066.jpg"
+      manifest_key:
+        description: "Manifest object key from the same successful backup"
+        required: true
+        type: string
+        default: "cloudinary/manifests/manifest-20261208T170612Z.json"
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install AWS CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes awscli
+
+      - name: Download, restore, and verify image
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          IMAGE_KEY: ${{ inputs.image_key }}
+          MANIFEST_KEY: ${{ inputs.manifest_key }}
+        run: |
+          set -euo pipefail
+          # Normalize accidental pasted whitespace in B2 secrets before AWS signing.
+          for name in B2_KEY_ID B2_APPLICATION_KEY B2_BUCKET B2_REGION; do
+            value="$(printf '%s' "${!name}" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            printf -v "$name" '%s' "$value"
+            export "$name"
+          done
+          for name in B2_KEY_ID B2_APPLICATION_KEY B2_BUCKET B2_REGION IMAGE_KEY MANIFEST_KEY; do
+            if [ -z "${!name:-}" ]; then echo "::error::Missing required setting: $name"; exit 1; fi
+          done
+          case "$IMAGE_KEY" in
+            cloudinary/assets/ilovemeow/avatars/*|cloudinary/assets/ilovemeow/covers/*|cloudinary/assets/ilovemeow/posts/*) ;;
+            *) echo "::error::Image key outside approved folders"; exit 1 ;;
+          esac
+          case "$MANIFEST_KEY" in cloudinary/manifests/manifest-*.json) ;; *) echo "::error::Invalid manifest key"; exit 1 ;; esac
+          if [[ "$IMAGE_KEY" == *".."* || "$MANIFEST_KEY" == *".."* ]]; then echo "::error::Path traversal"; exit 1; fi
+          export AWS_ACCESS_KEY_ID="$B2_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_APPLICATION_KEY"
+          export AWS_DEFAULT_REGION="$B2_REGION"
+          export AWS_EC2_METADATA_DISABLED=true
+          ENDPOINT="https://s3.${B2_REGION}.backblazeb2.com"
+          mkdir -p restore-test
+          aws s3 cp "s3://${B2_BUCKET}/${MANIFEST_KEY}" restore-test/manifest.json --endpoint-url "$ENDPOINT" --no-progress
+          node --input-type=module <<'NODE'
+          import { readFile, writeFile } from "node:fs/promises";
+          const m = JSON.parse(await readFile("restore-test/manifest.json", "utf8"));
+          const a = m.assets?.find(x => x.b2_key === process.env.IMAGE_KEY);
+          if (!a || !/^[a-f0-9]{64}$/.test(a.sha256) || !Number.isSafeInteger(a.bytes) || a.bytes <= 0) throw new Error("Image missing from manifest or invalid checksum/size.");
+          await writeFile("restore-test/expected.json", JSON.stringify({sha256:a.sha256,bytes:a.bytes}));
+          console.log(`Manifest entry verified: ${a.bytes} bytes`);
+          NODE
+          SHA="$(node -p "JSON.parse(require('fs').readFileSync('restore-test/expected.json')).sha256")"
+          BYTES="$(node -p "JSON.parse(require('fs').readFileSync('restore-test/expected.json')).bytes")"
+          aws s3api head-object --bucket "$B2_BUCKET" --key "$IMAGE_KEY" --endpoint-url "$ENDPOINT" --output json > restore-test/head.json
+          node --input-type=module <<'NODE'
+          import {readFile} from "node:fs/promises";
+          const h=JSON.parse(await readFile("restore-test/head.json","utf8"));
+          const e=JSON.parse(await readFile("restore-test/expected.json","utf8"));
+          if(Number(h.ContentLength)!==e.bytes || h.ServerSideEncryption!=="AES256" || h.Metadata?.sha256!==e.sha256) throw new Error("B2 metadata verification failed.");
+          NODE
+          aws s3 cp "s3://${B2_BUCKET}/${IMAGE_KEY}" restore-test/restored-image --endpoint-url "$ENDPOINT" --no-progress
+          test "$(wc -c < restore-test/restored-image | tr -d ' ')" = "$BYTES"
+          ACTUAL="$(sha256sum restore-test/restored-image | awk '{print $1}')"
+          test "$ACTUAL" = "$SHA"
+          MIME="$(file --brief --mime-type restore-test/restored-image)"
+          case "$MIME" in image/*) ;; *) echo "::error::Restored file is not an image: $MIME"; exit 1 ;; esac
+          echo "RESTORE TEST PASSED: SHA-256, size, encryption metadata, and image type verified ($MIME)." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Image: $IMAGE_KEY" >> "$GITHUB_STEP_SUMMARY"
+          echo "Manifest: $MANIFEST_KEY" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: $ACTUAL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Bytes: $BYTES" >> "$GITHUB_STEP_SUMMARY"
+          echo "No production data or assets were modified." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish isolated restored image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilovemeow-image-restore-test
+          path: restore-test/restored-image
+          if-no-files-found: error
+          retention-days: 7
