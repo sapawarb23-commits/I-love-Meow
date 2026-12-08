@@ -14,7 +14,7 @@ umask 077
 # GitHub secrets can accidentally contain a copied leading/trailing newline.
 # Trim surrounding whitespace without ever printing credential values.
 trim_outer_whitespace() {
-  printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+  printf '%s' "$1" | python3 -c 'import sys; print(sys.stdin.read().strip(), end="")'
 }
 
 DATABASE_URL="$(trim_outer_whitespace "$DATABASE_URL")"
