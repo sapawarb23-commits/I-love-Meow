@@ -1,0 +1,113 @@
+name: Restore PostgreSQL backup to isolated Neon test branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_object_key:
+        description: "Exact B2 object key, e.g. postgres/ilovemeow-postgres-20261208T111903Z.dump"
+        required: true
+        type: string
+      confirmation:
+        description: "Type RESTORE-TO-TEST-ONLY to confirm the isolated test restore"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-test-restore
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    if: ${{ inputs.confirmation == 'RESTORE-TO-TEST-ONLY' }}
+    name: Verify backup and restore to isolated test branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install PostgreSQL client and AWS CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client awscli
+
+      - name: Download and validate selected B2 backup
+        env:
+          B2_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          BACKUP_OBJECT_KEY: ${{ inputs.backup_object_key }}
+        run: |
+          set -Eeuo pipefail
+          trim() { printf '%s' "$1" | python3 -c 'import sys; print(sys.stdin.read().strip(), end="")'; }
+          B2_KEY_ID="$(trim "$B2_KEY_ID")"
+          B2_APPLICATION_KEY="$(trim "$B2_APPLICATION_KEY")"
+          B2_BUCKET="$(trim "$B2_BUCKET")"
+          B2_REGION="$(trim "$B2_REGION")"
+          BACKUP_OBJECT_KEY="$(trim "$BACKUP_OBJECT_KEY")"
+
+          if [[ ! "$BACKUP_OBJECT_KEY" =~ ^postgres/ilovemeow-postgres-[0-9]{8}T[0-9]{6}Z\.dump$ ]]; then
+            echo "ERROR: Backup key must match the expected I Love Meow PostgreSQL backup path."
+            exit 1
+          fi
+          if [[ "$B2_KEY_ID" =~ [[:space:]] || "$B2_APPLICATION_KEY" =~ [[:space:]] ]]; then
+            echo "ERROR: Backblaze credential secret contains internal whitespace."
+            exit 1
+          fi
+
+          export AWS_ACCESS_KEY_ID="$B2_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_APPLICATION_KEY"
+          export AWS_DEFAULT_REGION="$B2_REGION"
+          export AWS_EC2_METADATA_DISABLED=true
+          ENDPOINT="https://s3.$B2_REGION.backblazeb2.com"
+
+          mkdir -p restore-work
+          aws s3 cp "s3://$B2_BUCKET/$BACKUP_OBJECT_KEY" restore-work/backup.dump \
+            --endpoint-url "$ENDPOINT" --no-progress
+          test -s restore-work/backup.dump
+          pg_restore --list restore-work/backup.dump >/dev/null
+          echo "Backup downloaded and PostgreSQL archive structure verified."
+
+      - name: Restore only to the isolated Neon test branch
+        env:
+          RESTORE_DATABASE_URL: ${{ secrets.NEON_RESTORE_TEST_DATABASE_URL }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -Eeuo pipefail
+          if [[ "$CONFIRMATION" != "RESTORE-TO-TEST-ONLY" ]]; then
+            echo "ERROR: Explicit test-only confirmation is required."
+            exit 1
+          fi
+          RESTORE_DATABASE_URL="$(printf '%s' "$RESTORE_DATABASE_URL" | python3 -c 'import sys; print(sys.stdin.read().strip(), end="")')"
+          if [[ ! "$RESTORE_DATABASE_URL" =~ ^postgres(ql)?:// ]]; then
+            echo "ERROR: Test restore connection string is missing or invalid."
+            exit 1
+          fi
+          if [[ "$RESTORE_DATABASE_URL" == *"NEON_BACKUP_DATABASE_URL"* ]]; then
+            echo "ERROR: Refusing an unexpected production backup reference."
+            exit 1
+          fi
+          pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error \
+            --dbname="$RESTORE_DATABASE_URL" restore-work/backup.dump
+          echo "Restore command completed against NEON_RESTORE_TEST_DATABASE_URL."
+
+      - name: Verify restored application tables
+        env:
+          RESTORE_DATABASE_URL: ${{ secrets.NEON_RESTORE_TEST_DATABASE_URL }}
+        run: |
+          set -Eeuo pipefail
+          RESTORE_DATABASE_URL="$(printf '%s' "$RESTORE_DATABASE_URL" | python3 -c 'import sys; print(sys.stdin.read().strip(), end="")')"
+          psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+            ORDER BY table_name;
+          "
+          TABLE_COUNT="$(psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "
+            SELECT count(*)
+            FROM information_schema.tables
+            WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
+          ")"
+          test "$TABLE_COUNT" -ge 13
+          echo "SUCCESS: Restore completed; found $TABLE_COUNT public tables in the isolated test database."
