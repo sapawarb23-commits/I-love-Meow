@@ -63,11 +63,21 @@
         <div class="panel-label">YOUR COMPANION</div>
         <label for="cat-name">Cat's name</label>
         <input id="cat-name" maxlength="18" placeholder="Give your cat a name">
-        <div class="choice-label">Choose your free cat</div>
-        <div class="cat-choices">
-          <button class="cat-choice selected" data-cat="black" type="button"><span class="choice-swatch black-swatch">🐈‍⬛</span><span>Black cat</span><small>FREE</small></button>
-          <button class="cat-choice" data-cat="white" type="button"><span class="choice-swatch white-swatch">🐈</span><span>White cat</span><small>FREE</small></button>
+        <div class="choice-label">Your breed collection</div>
+        <div class="cat-choices breed-collection">
+          <button class="cat-choice selected" data-cat="black" data-price="0" type="button"><span class="choice-swatch black-swatch">🐈‍⬛</span><span>Black Mochi</span><small>OWNED · FREE</small></button>
+          <button class="cat-choice" data-cat="white" data-price="0" type="button"><span class="choice-swatch white-swatch">🐈</span><span>White Mochi</span><small>OWNED · FREE</small></button>
+          <button class="cat-choice locked" data-cat="orange" data-price="19" type="button"><span class="choice-swatch">🐈</span><span>Orange Tabby</span><small>COMMON · ₹19</small></button>
+          <button class="cat-choice locked" data-cat="grey" data-price="29" type="button"><span class="choice-swatch">🐈</span><span>Grey Shorthair</span><small>COMMON · ₹29</small></button>
+          <button class="cat-choice locked" data-cat="brown" data-price="39" type="button"><span class="choice-swatch">🐈</span><span>Brown Tabby</span><small>UNCOMMON · ₹39</small></button>
+          <button class="cat-choice locked" data-cat="calico" data-price="49" type="button"><span class="choice-swatch">🐈</span><span>Calico</span><small>UNCOMMON · ₹49</small></button>
+          <button class="cat-choice locked" data-cat="siamese" data-price="59" type="button"><span class="choice-swatch">🐈</span><span>Siamese</span><small>RARE · ₹59</small></button>
+          <button class="cat-choice locked" data-cat="tortoiseshell" data-price="69" type="button"><span class="choice-swatch">🐈</span><span>Tortoiseshell</span><small>RARE · ₹69</small></button>
+          <button class="cat-choice locked" data-cat="russian-blue" data-price="79" type="button"><span class="choice-swatch">🐈</span><span>Russian Blue</span><small>RARE · ₹79</small></button>
+          <button class="cat-choice locked" data-cat="ragdoll" data-price="89" type="button"><span class="choice-swatch">🐈</span><span>Ragdoll</span><small>LEGENDARY · ₹89</small></button>
+          <button class="cat-choice locked" data-cat="persian" data-price="99" type="button"><span class="choice-swatch">🐈</span><span>Persian</span><small>LEGENDARY · ₹99</small></button>
         </div>
+        <p class="closet-note">Owned breeds stay yours permanently. Breed purchases will be enabled when checkout is connected.</p>
       </section>
       <section class="card needs-card">
         <div class="panel-label">CAT CARE</div>
@@ -82,13 +92,30 @@
         </div>
       </section>
       <section class="card closet-card">
-        <div class="panel-label">TINY CLOSET</div>
+        <div class="panel-label">🎀 MOCHI'S ACCESSORY WARDROBE</div>
         <div class="accessory-row">
-          <button type="button" class="accessory-choice selected" data-accessory="none">No hat</button>
-          <button type="button" class="accessory-choice" data-accessory="cap">🧢 Cap</button>
-          <button type="button" class="accessory-choice" data-accessory="bow">🎀 Bow</button>
+          <button type="button" class="accessory-choice selected" data-accessory="none" data-price="0">No accessory</button>
+          <button type="button" class="accessory-choice" data-accessory="cap" data-price="0">🧢 Cap <small>FREE</small></button>
+          <button type="button" class="accessory-choice" data-accessory="bow" data-price="0">🎀 Bow <small>FREE</small></button>
+          <button type="button" class="accessory-choice locked" data-accessory="scarf" data-price="19">🧣 Scarf <small>₹19</small></button>
+          <button type="button" class="accessory-choice locked" data-accessory="flower" data-price="29">🌼 Flower <small>₹29</small></button>
+          <button type="button" class="accessory-choice locked" data-accessory="beret" data-price="39">🧢 Beret <small>₹39</small></button>
+          <button type="button" class="accessory-choice locked" data-accessory="headphones" data-price="49">🎧 Headphones <small>₹49</small></button>
+          <button type="button" class="accessory-choice locked" data-accessory="wings" data-price="49">🪽 Tiny wings <small>₹49</small></button>
         </div>
-        <p class="closet-note">More pixel outfits and cat breeds are coming soon!</p>
+        <p class="closet-note">Mix and match freely. Each breed remembers its own look. Purchases will open with checkout.</p>
+      </section>
+      <section class="card emote-card">
+        <div class="panel-label">✨ MOCHI'S EMOTE STUDIO</div>
+        <p class="closet-note">Mochi has free little idle behaviours. Preview special animations below; each emote will work across every breed.</p>
+        <div class="emote-grid">
+          <button type="button" class="emote-preview" data-emote-preview="wave" data-price="59"><span>👋</span><b>Big Wave</b><small>Animated · ₹59</small><i>Preview</i></button>
+          <button type="button" class="emote-preview" data-emote-preview="dance" data-price="79"><span>💃</span><b>Happy Dance</b><small>Animated · ₹79</small><i>Preview</i></button>
+          <button type="button" class="emote-preview" data-emote-preview="love" data-price="99"><span>💗</span><b>Heart Burst</b><small>Special · ₹99</small><i>Preview</i></button>
+          <button type="button" class="emote-preview" data-emote-preview="twirl" data-price="129"><span>🌀</span><b>Little Twirl</b><small>Premium · ₹129</small><i>Preview</i></button>
+          <button type="button" class="emote-preview" data-emote-preview="sparkle" data-price="149"><span>🌟</span><b>Star Shower</b><small>Premium · ₹149</small><i>Preview</i></button>
+        </div>
+        <p class="mochi-feature-status" id="emote-status" aria-live="polite">Tap Preview to see an emote. No purchase is made.</p>
       </section>
     </aside>
   </section>
