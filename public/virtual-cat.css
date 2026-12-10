@@ -220,3 +220,32 @@
 @keyframes study-bob{50%{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.weather-layer:before,.study-cat,.pixel-room.weather-snow .weather-layer:before{animation:none!important}}
 @media(max-width:520px){.cozy-room-controls{align-items:flex-start;flex-direction:column}.study-timer{font-size:36px}}
+
+
+/* Mochi collection shop — calm, compact and mobile-friendly. */
+.breed-collection{max-height:340px;overflow:auto;padding:2px 3px 5px;}
+.cat-choice.locked,.accessory-choice.locked{opacity:.72;border-style:dashed;}
+.cat-choice small,.accessory-choice small{display:block;font-size:8px;font-weight:900;letter-spacing:.02em;}
+.accessory-row{align-items:stretch;}
+.accessory-choice{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:74px;}
+.emote-card{margin-top:14px;padding:17px!important;}
+.emote-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.emote-preview{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto auto;align-items:center;text-align:left;gap:2px 8px;padding:9px;border:1px solid rgba(120,90,70,.18);border-radius:10px;background:rgba(230,138,174,.08);color:inherit;cursor:pointer;font:inherit;}
+.emote-preview>span{grid-row:1/4;font-size:24px;text-align:center;}
+.emote-preview b{font-size:11px;}
+.emote-preview small{font-size:9px;opacity:.68;}
+.emote-preview i{font-size:9px;font-style:normal;font-weight:900;color:#a65e79;}
+.emote-preview:hover{border-color:#dc8caf;transform:translateY(-1px);}
+.pixel-pet.emote-wave .cat-sprite{animation:mochi-wave .3s steps(2,end) 6;}
+.pixel-pet.emote-dance .cat-sprite{animation:mochi-dance .24s steps(2,end) 9;}
+.pixel-pet.emote-love .cat-sprite{animation:mochi-love .3s steps(2,end) 6;}
+.pixel-pet.emote-twirl .cat-sprite{animation:mochi-twirl .24s steps(2,end) 8;}
+.pixel-pet.emote-sparkle .cat-sprite{animation:mochi-sparkle .32s steps(2,end) 6;}
+.pixel-pet.emote-stretch .cat-sprite{animation:mochi-stretch .5s steps(2,end) 3;}
+.pixel-pet.emote-blink .cat-sprite{animation:mochi-blink .22s steps(2,end) 3;}
+@keyframes mochi-love{0%,100%{translate:0 0}50%{translate:0 -8px;scale:1.08}}
+@keyframes mochi-twirl{0%,100%{rotate:0deg;translate:0 0}50%{rotate:180deg;translate:0 -5px}}
+@keyframes mochi-sparkle{0%,100%{translate:0 0;filter:brightness(1)}50%{translate:0 -6px;filter:brightness(1.5)}}
+@keyframes mochi-stretch{0%,100%{scale:1}50%{scale:1.05 .88;translate:0 3px}}
+@keyframes mochi-blink{0%,100%{scale:1}50%{scale:1 .92}}
+@media(max-width:440px){.emote-grid{grid-template-columns:1fr}.breed-collection{max-height:280px;}}
