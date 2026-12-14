@@ -211,6 +211,19 @@ const SCHEMA_SQL = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_pawfind_status_created ON pawfind_listings(status, created_at DESC)',
   'CREATE INDEX IF NOT EXISTS idx_pawfind_locality_status ON pawfind_listings(locality, status)',
+  `CREATE TABLE IF NOT EXISTS pawfind_enquiries (
+    id TEXT PRIMARY KEY,
+    listing_id TEXT NOT NULL REFERENCES pawfind_listings(id) ON DELETE CASCADE,
+    adopter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    phone TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new',
+    created_at TEXT DEFAULT (${timestampText}),
+    updated_at TEXT DEFAULT (${timestampText}),
+    UNIQUE(listing_id, adopter_id)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_pawfind_enquiries_listing ON pawfind_enquiries(listing_id, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_pawfind_enquiries_adopter ON pawfind_enquiries(adopter_id, created_at DESC)',
 ];
 
 async function initSchema() {
