@@ -109,6 +109,7 @@ const Meow = {
             <a href="/feed.html" class="${activePage === 'feed' ? 'active' : ''}">Feed</a>
             <a href="/explore.html" class="${activePage === 'explore' ? 'active' : ''}">Explore</a>
             <a href="/breeds.html" class="${activePage === 'breeds' ? 'active' : ''}">Breeds</a>
+            <a href="/pawfind.html">PawFind</a>
             <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}">Games</a>
             <a href="/virtual-cat.html" class="${activePage === 'virtual-cat' ? 'active' : ''}">Virtual Cat</a>
             <a href="/profile.html" class="${activePage === 'profile' ? 'active' : ''}">Profile</a>
@@ -116,6 +117,7 @@ const Meow = {
             <a href="/profile.html" class="nav-avatar" title="Your profile">${avatar}</a>
           ` : `
             <a href="/login.html" class="${activePage === 'login' ? 'active' : ''}">Log in</a>
+            <a href="/pawfind.html">PawFind</a>
             <a href="/register.html" class="nav-cta ${activePage === 'register' ? 'active' : ''}">Join the Clowder</a>
           `}
         </div>
