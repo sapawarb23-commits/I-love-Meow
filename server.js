@@ -1006,6 +1006,66 @@ route('PATCH', '/api/pawfind/admin/listings/:id', async (req, res, params) => {
   sendJson(res, 200, { ok: true, listing: await get('SELECT * FROM pawfind_listings WHERE id = ?', [params.id]) });
 });
 
+// PawFind adoption enquiry inbox. Contact details are visible only to the listing owner.
+route('POST', '/api/pawfind/listings/:id/enquiries', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to contact the foster home.');
+  const body = await readBody(req);
+  const message = V.requiredString(body.message, { field: 'message', max: 1200 });
+  const phone = V.optionalString(body.phone, { field: 'phone', max: 30 });
+  const listing = await get("SELECT id, submitted_by FROM pawfind_listings WHERE id = ? AND status = 'available'", [params.id]);
+  if (!listing) throw new ApiError(404, 'NOT_FOUND', 'This cat is no longer available.');
+  if (listing.submitted_by === user.id) throw new ApiError(400, 'OWN_LISTING', 'You cannot enquire about your own listing.');
+  const existing = await get('SELECT id FROM pawfind_enquiries WHERE listing_id = ? AND adopter_id = ?', [params.id, user.id]);
+  if (existing) throw new ApiError(409, 'ALREADY_ENQUIRED', 'You have already contacted this foster home about this cat. Check your PawFind inbox.');
+  const id = crypto.randomUUID();
+  await run(
+    'INSERT INTO pawfind_enquiries (id, listing_id, adopter_id, message, phone) VALUES (?, ?, ?, ?, ?)',
+    [id, params.id, user.id, message, phone]
+  );
+  sendJson(res, 201, { ok: true, id, message: 'Your enquiry has been sent to the foster home.' });
+});
+
+route('GET', '/api/pawfind/inbox', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to view your PawFind inbox.');
+  const received = await all(
+    `SELECT e.id, e.message, e.phone, e.status, e.created_at, e.updated_at,
+            l.id AS listing_id, l.cat_name, l.locality,
+            u.username AS adopter_username, u.email AS adopter_email
+     FROM pawfind_enquiries e
+     JOIN pawfind_listings l ON l.id = e.listing_id
+     JOIN users u ON u.id = e.adopter_id
+     WHERE l.submitted_by = ?
+     ORDER BY e.created_at DESC LIMIT 100`,
+    [user.id]
+  );
+  const sent = await all(
+    `SELECT e.id, e.message, e.status, e.created_at, e.updated_at,
+            l.id AS listing_id, l.cat_name, l.locality, l.foster_name
+     FROM pawfind_enquiries e
+     JOIN pawfind_listings l ON l.id = e.listing_id
+     WHERE e.adopter_id = ?
+     ORDER BY e.created_at DESC LIMIT 100`,
+    [user.id]
+  );
+  sendJson(res, 200, { received, sent });
+});
+
+route('PATCH', '/api/pawfind/enquiries/:id', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to update an enquiry.');
+  const body = await readBody(req);
+  const status = V.oneOf(body.status, ['contacted', 'closed'], { field: 'status' });
+  const enquiry = await get(
+    'SELECT e.id FROM pawfind_enquiries e JOIN pawfind_listings l ON l.id = e.listing_id WHERE e.id = ? AND l.submitted_by = ?',
+    [params.id, user.id]
+  );
+  if (!enquiry) throw new ApiError(404, 'NOT_FOUND', 'Enquiry not found in your foster inbox.');
+  await run("UPDATE pawfind_enquiries SET status = ?, updated_at = datetime('now') WHERE id = ?", [status, params.id]);
+  sendJson(res, 200, { ok: true, status });
+});
+
 // ---- Health ----
 
 route('GET', '/api/health', async (req, res) => {
