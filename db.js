@@ -185,7 +185,32 @@ const SCHEMA_SQL = [
     last_visit_date TEXT DEFAULT NULL,
     pending_recovery INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT DEFAULT (${timestampText})
+  )`,,
+
+  `CREATE TABLE IF NOT EXISTS pawfind_listings (
+    id TEXT PRIMARY KEY,
+    submitted_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    submitter_type TEXT NOT NULL,
+    cat_name TEXT NOT NULL,
+    age TEXT NOT NULL,
+    gender TEXT NOT NULL,
+    breed TEXT DEFAULT '',
+    locality TEXT NOT NULL,
+    foster_name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    health_info TEXT DEFAULT '',
+    image_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+    contact_name TEXT NOT NULL,
+    contact_email TEXT NOT NULL,
+    contact_phone TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT (${timestampText}),
+    updated_at TEXT DEFAULT (${timestampText})
   )`,
+  'CREATE INDEX IF NOT EXISTS idx_pawfind_status_created ON pawfind_listings(status, created_at DESC)',
+  'CREATE INDEX IF NOT EXISTS idx_pawfind_locality_status ON pawfind_listings(locality, status)',
 ];
 
 async function initSchema() {
