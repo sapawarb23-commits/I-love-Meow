@@ -900,6 +900,112 @@ route('GET', '/api/breeds/:slug', async (req, res, params) => {
   });
 });
 
+// ---- PawFind: Mumbai cat adoption ----
+// Admin identity is configured only in the server environment. Never trust
+// an email or role supplied by the browser.
+function requirePawFindAdmin(user) {
+  const configuredEmail = String(process.env.PAWFIND_ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to continue.');
+  if (!configuredEmail || String(user.email || '').trim().toLowerCase() !== configuredEmail) {
+    throw new ApiError(403, 'FORBIDDEN', 'You do not have access to PawFind moderation.');
+  }
+}
+
+const PAWFIND_STATUSES = ['pending', 'available', 'adoption_pending', 'adopted', 'rejected'];
+
+route('GET', '/api/pawfind/listings', async (req, res, params, query) => {
+  const locality = query.get('locality');
+  const values = [];
+  let where = "WHERE status = 'available'";
+  if (locality) {
+    where += ' AND LOWER(locality) = LOWER(?)';
+    values.push(V.requiredString(locality, { field: 'locality', max: 80 }));
+  }
+  const listings = await all(
+    `SELECT id, cat_name, age, gender, breed, locality, foster_name, description,
+            health_info, image_urls, status, created_at
+     FROM pawfind_listings ${where}
+     ORDER BY created_at DESC LIMIT 100`,
+    values
+  );
+  sendJson(res, 200, { listings });
+});
+
+route('GET', '/api/pawfind/listings/:id', async (req, res, params) => {
+  const listing = await get(
+    `SELECT id, cat_name, age, gender, breed, locality, foster_name, description,
+            health_info, image_urls, status, created_at
+     FROM pawfind_listings WHERE id = ? AND status = 'available'`,
+    [params.id]
+  );
+  if (!listing) throw new ApiError(404, 'NOT_FOUND', 'This adoption listing is no longer available.');
+  sendJson(res, 200, { listing });
+});
+
+route('POST', '/api/pawfind/listings', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to submit an adoption listing.');
+  const body = await readBody(req);
+  const submitterType = V.oneOf(body.submitter_type, ['foster_home', 'rescue_organisation', 'individual_rescuer'], { field: 'submitter_type' });
+  const catName = V.requiredString(body.cat_name, { field: 'cat_name', max: 50 });
+  const age = V.requiredString(body.age, { field: 'age', max: 50 });
+  const gender = V.oneOf(body.gender, ['female', 'male', 'unknown'], { field: 'gender' });
+  const breed = V.optionalString(body.breed, { field: 'breed', max: 50 });
+  const locality = V.requiredString(body.locality, { field: 'locality', max: 80 });
+  const fosterName = V.requiredString(body.foster_name, { field: 'foster_name', max: 100 });
+  const description = V.requiredString(body.description, { field: 'description', max: 1500 });
+  const healthInfo = V.optionalString(body.health_info, { field: 'health_info', max: 1000 });
+  const contactName = V.requiredString(body.contact_name, { field: 'contact_name', max: 100 });
+  const contactEmail = V.email(body.contact_email, { field: 'contact_email' });
+  const contactPhone = V.optionalString(body.contact_phone, { field: 'contact_phone', max: 30 });
+  const imageUrls = Array.isArray(body.image_urls) ? body.image_urls : [];
+  if (imageUrls.length > 5) throw new ApiError(400, 'TOO_MANY_IMAGES', 'You can add up to 5 photos.');
+  const cleanImages = imageUrls.map((url, i) => V.url(url, { field: `image_urls[${i}]` }));
+  const id = crypto.randomUUID();
+  await run(
+    `INSERT INTO pawfind_listings
+      (id, submitted_by, submitter_type, cat_name, age, gender, breed, locality,
+       foster_name, description, health_info, image_urls, contact_name, contact_email, contact_phone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)`,
+    [id, user.id, submitterType, catName, age, gender, breed, locality,
+     fosterName, description, healthInfo, JSON.stringify(cleanImages), contactName, contactEmail, contactPhone]
+  );
+  sendJson(res, 201, { ok: true, id, status: 'pending', message: 'Thanks! Your listing has been submitted for review.' });
+});
+
+route('GET', '/api/pawfind/admin/me', async (req, res) => {
+  const user = await getAuthedUser(req);
+  requirePawFindAdmin(user);
+  sendJson(res, 200, { isAdmin: true, email: user.email });
+});
+
+route('GET', '/api/pawfind/admin/listings', async (req, res, params, query) => {
+  const user = await getAuthedUser(req);
+  requirePawFindAdmin(user);
+  const requestedStatus = query.get('status') || 'pending';
+  if (requestedStatus !== 'all' && !PAWFIND_STATUSES.includes(requestedStatus)) {
+    throw new ApiError(400, 'INVALID_STATUS', 'Choose a valid listing status.');
+  }
+  const listings = requestedStatus === 'all'
+    ? await all('SELECT * FROM pawfind_listings ORDER BY created_at DESC LIMIT 200')
+    : await all('SELECT * FROM pawfind_listings WHERE status = ? ORDER BY created_at DESC LIMIT 200', [requestedStatus]);
+  sendJson(res, 200, { listings });
+});
+
+route('PATCH', '/api/pawfind/admin/listings/:id', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  requirePawFindAdmin(user);
+  const body = await readBody(req);
+  const status = V.oneOf(body.status, PAWFIND_STATUSES.filter(value => value !== 'pending'), { field: 'status' });
+  const existing = await get('SELECT id FROM pawfind_listings WHERE id = ?', [params.id]);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Adoption listing not found.');
+  await run(
+    "UPDATE pawfind_listings SET status = ?, reviewed_by = ?, reviewed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+    [status, user.id, params.id]
+  );
+  sendJson(res, 200, { ok: true, listing: await get('SELECT * FROM pawfind_listings WHERE id = ?', [params.id]) });
+});
+
 // ---- Health ----
 
 route('GET', '/api/health', async (req, res) => {
