@@ -185,7 +185,7 @@ const SCHEMA_SQL = [
     last_visit_date TEXT DEFAULT NULL,
     pending_recovery INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT DEFAULT (${timestampText})
-  )`,,
+  )`,
 
   `CREATE TABLE IF NOT EXISTS pawfind_listings (
     id TEXT PRIMARY KEY,
