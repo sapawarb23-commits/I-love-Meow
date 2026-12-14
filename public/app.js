@@ -137,8 +137,10 @@ const Meow = {
       const loggedIn = !!this.token;
       dock.innerHTML = loggedIn ? `
         <a href="/feed.html" class="${activePage === 'feed' ? 'active' : ''}">🏠</a>
+        <a href="/pawfind.html">🐾</a>
         <a href="/explore.html" class="${activePage === 'explore' ? 'active' : ''}">🧭</a>
         <a href="/breeds.html" class="${activePage === 'breeds' ? 'active' : ''}">📚</a>
+        <a href="/pawfind.html">🐾</a>
         <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}">🎮</a>
         <a href="/virtual-cat.html" class="${activePage === 'virtual-cat' ? 'active' : ''}">🐈</a>
         <a href="/profile.html" class="${activePage === 'profile' ? 'active' : ''}">🐾</a>
