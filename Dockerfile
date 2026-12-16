@@ -37,7 +37,7 @@ RUN mkdir -p /app/data && chown -R node:node /app
 
 COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node package.json package-lock.json ./
-COPY --chown=node:node server.js db.js auth.js validate.js security.js games.js breeds.js ./
+COPY --chown=node:node server.js db.js auth.js validate.js security.js games.js breeds.js pawfind-email.js ./
 COPY --chown=node:node health.js logger.js metrics.js redis.js rateLimit.js sentry.js cloudinary.js ./
 COPY --chown=node:node public ./public
 
