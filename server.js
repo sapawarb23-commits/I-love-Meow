@@ -25,6 +25,7 @@ import { handleMetrics, observeHttp } from './metrics.js';
 import { enforceRateLimit } from './rateLimit.js';
 import { captureException } from './sentry.js';
 import { handleUploadSignature, deleteAsset, publicIdFromUrl, MAX_BYTES } from './cloudinary.js';
+import { sendPawFindEnquiryNotification } from './pawfind-email.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1013,7 +1014,7 @@ route('POST', '/api/pawfind/listings/:id/enquiries', async (req, res, params) =>
   const body = await readBody(req);
   const message = V.requiredString(body.message, { field: 'message', max: 1200 });
   const phone = V.optionalString(body.phone, { field: 'phone', max: 30 });
-  const listing = await get("SELECT id, submitted_by FROM pawfind_listings WHERE id = ? AND status = 'available'", [params.id]);
+  const listing = await get("SELECT id, submitted_by, contact_email, cat_name, foster_name FROM pawfind_listings WHERE id = ? AND status = 'available'", [params.id]);
   if (!listing) throw new ApiError(404, 'NOT_FOUND', 'This cat is no longer available.');
   if (listing.submitted_by === user.id) throw new ApiError(400, 'OWN_LISTING', 'You cannot enquire about your own listing.');
   const existing = await get('SELECT id FROM pawfind_enquiries WHERE listing_id = ? AND adopter_id = ?', [params.id, user.id]);
@@ -1023,6 +1024,9 @@ route('POST', '/api/pawfind/listings/:id/enquiries', async (req, res, params) =>
     'INSERT INTO pawfind_enquiries (id, listing_id, adopter_id, message, phone) VALUES (?, ?, ?, ?, ?)',
     [id, params.id, user.id, message, phone]
   );
+  // Best-effort notification: missing email configuration never blocks an enquiry.
+  void sendPawFindEnquiryNotification({ to: listing.contact_email, catName: listing.cat_name, fosterName: listing.foster_name, adopterName: user.username })
+    .catch(() => console.warn('[PawFind] Email notification could not be sent.'));
   sendJson(res, 201, { ok: true, id, message: 'Your enquiry has been sent to the foster home.' });
 });
 
@@ -1031,7 +1035,8 @@ route('GET', '/api/pawfind/inbox', async (req, res) => {
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to view your PawFind inbox.');
   const received = await all(
     `SELECT e.id, e.message, e.phone, e.status, e.created_at, e.updated_at,
-            l.id AS listing_id, l.cat_name, l.locality,
+            l.id AS listing_id, l.cat_name, l.locality, l.status AS listing_status,
+            l.image_urls AS listing_images,
             u.username AS adopter_username, u.email AS adopter_email
      FROM pawfind_enquiries e
      JOIN pawfind_listings l ON l.id = e.listing_id
@@ -1042,14 +1047,32 @@ route('GET', '/api/pawfind/inbox', async (req, res) => {
   );
   const sent = await all(
     `SELECT e.id, e.message, e.status, e.created_at, e.updated_at,
-            l.id AS listing_id, l.cat_name, l.locality, l.foster_name
+            l.id AS listing_id, l.cat_name, l.locality, l.foster_name,
+            l.status AS listing_status, l.image_urls AS listing_images
      FROM pawfind_enquiries e
      JOIN pawfind_listings l ON l.id = e.listing_id
      WHERE e.adopter_id = ?
      ORDER BY e.created_at DESC LIMIT 100`,
     [user.id]
   );
-  sendJson(res, 200, { received, sent });
+  const myListings = await all(
+    `SELECT id, cat_name, locality, status, image_urls, created_at
+     FROM pawfind_listings WHERE submitted_by = ?
+     ORDER BY created_at DESC LIMIT 100`,
+    [user.id]
+  );
+  sendJson(res, 200, { received, sent, myListings });
+});
+
+route('PATCH', '/api/pawfind/my-listings/:id/status', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to update your listing.');
+  const body = await readBody(req);
+  const status = V.oneOf(body.status, ['available', 'adoption_pending', 'adopted'], { field: 'status' });
+  const listing = await get('SELECT id FROM pawfind_listings WHERE id = ? AND submitted_by = ?', [params.id, user.id]);
+  if (!listing) throw new ApiError(404, 'NOT_FOUND', 'That listing was not found in your account.');
+  await run("UPDATE pawfind_listings SET status = ?, updated_at = datetime('now') WHERE id = ?", [status, params.id]);
+  sendJson(res, 200, { ok: true, status });
 });
 
 route('PATCH', '/api/pawfind/enquiries/:id', async (req, res, params) => {
