@@ -946,6 +946,9 @@ route('GET', '/api/pawfind/listings/:id', async (req, res, params) => {
 route('POST', '/api/pawfind/listings', async (req, res) => {
   const user = await getAuthedUser(req);
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to submit an adoption listing.');
+  if (tooManyAttempts('pawfind-listing:' + user.id, 3, 60 * 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'You have submitted several listings recently. Please try again later.');
+  }
   const body = await readBody(req);
   const submitterType = V.oneOf(body.submitter_type, ['foster_home', 'rescue_organisation', 'individual_rescuer'], { field: 'submitter_type' });
   const catName = V.requiredString(body.cat_name, { field: 'cat_name', max: 50 });
@@ -1011,6 +1014,9 @@ route('PATCH', '/api/pawfind/admin/listings/:id', async (req, res, params) => {
 route('POST', '/api/pawfind/listings/:id/enquiries', async (req, res, params) => {
   const user = await getAuthedUser(req);
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to contact the foster home.');
+  if (tooManyAttempts('pawfind-enquiry:' + user.id, 5, 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'You have sent several enquiries recently. Please try again in a minute.');
+  }
   const body = await readBody(req);
   const message = V.requiredString(body.message, { field: 'message', max: 1200 });
   const phone = V.optionalString(body.phone, { field: 'phone', max: 30 });
