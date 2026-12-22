@@ -248,7 +248,6 @@ route('GET', '/api/feed', async (req, res, params, query) => {
       values.push(before);
     }
   }
-
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const rows = await all(
     `SELECT m.*, u.username AS author_username, u.avatar_emoji AS author_avatar, u.avatar_url AS author_avatar_url, c.name AS cat_name
@@ -497,8 +496,7 @@ route('GET', '/api/explore', async (req, res, params, query) => {
   // birthday in JS, since SQLite date math is awkward) and sort/paginate.
   let rows = await all(
     `SELECT m.*, u.username AS author_username, u.avatar_emoji AS author_avatar, u.avatar_url AS author_avatar_url,
-            c.name AS cat_name, c.breed AS cat_breed, c.color AS cat_color, c.birthday AS cat_birthday
-     FROM meows m
+            c.name AS cat_name, c.breed AS cat_breed, c.color AS cat_color, c.birthday AS cat_birthday     FROM meows m
      JOIN users u ON u.id = m.author_id
      LEFT JOIN cats c ON c.id = m.cat_id
      ${where}
@@ -747,8 +745,7 @@ route('POST', '/api/games/session', async (req, res) => {
   sendJson(res, 201, { session_id: id });
 });
 
-route('POST', '/api/games/scores', async (req, res) => {
-  const user = await getAuthedUser(req);
+route('POST', '/api/games/scores', async (req, res) => {  const user = await getAuthedUser(req);
   if (!user) return sendJson(res, 401, { error: 'Not authenticated' });
   const { session_id, score, max_combo, duration_ms, coins_collected } = await readBody(req);
 
@@ -809,12 +806,28 @@ route('GET', '/api/games/leaderboard', async (req, res, params, query) => {
   if (period === 'daily') dateClause = `AND date(gs.created_at) = date('now')`;
   else if (period === 'weekly') dateClause = `AND gs.created_at >= datetime('now', '-7 days')`;
 
+  // Pick exactly one row per player so the username, avatar, difficulty,
+  // and score all come from the same highest-scoring run. PostgreSQL does
+  // not allow selecting ungrouped columns alongside MAX() in this query.
   const rows = await all(
-    `SELECT u.username, u.avatar_emoji, MAX(gs.score) AS best_score, gs.difficulty
-     FROM game_scores gs JOIN users u ON u.id = gs.user_id
-     WHERE gs.game = ? ${dateClause}
-     GROUP BY gs.user_id
-     ORDER BY best_score DESC
+    `WITH ranked_scores AS (
+       SELECT
+         u.username,
+         u.avatar_emoji,
+         gs.score AS best_score,
+         gs.difficulty,
+         ROW_NUMBER() OVER (
+           PARTITION BY gs.user_id
+           ORDER BY gs.score DESC, gs.created_at DESC, gs.id DESC
+         ) AS player_rank
+       FROM game_scores gs
+       JOIN users u ON u.id = gs.user_id
+       WHERE gs.game = ? ${dateClause}
+     )
+     SELECT username, avatar_emoji, best_score, difficulty
+     FROM ranked_scores
+     WHERE player_rank = 1
+     ORDER BY best_score DESC, username ASC
      LIMIT 20`,
     [game]
   );
@@ -997,8 +1010,7 @@ const server = http.createServer(async (req, res) => {
   const log = requestLogStart(req);
   res.setHeader('X-Request-Id', log.id);
   const url = new URL(req.url, `http://${req.headers.host}`);
-  const pathname = decodeURIComponent(url.pathname);
-  const startedAt = process.hrtime.bigint();
+  const pathname = decodeURIComponent(url.pathname);  const startedAt = process.hrtime.bigint();
 
   // Orchestrator/load-balancer probes: cheap, no rate limiting, no logging
   // noise (Docker/K8s hit these every few seconds).
