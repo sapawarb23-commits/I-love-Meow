@@ -59,7 +59,7 @@ const $=id=>document.getElementById(id);$('best').textContent=best;
 function setCatState(state,id='cat'){const el=$(id);el.className='rizz-cat-sprite '+state;el.setAttribute('aria-label',state==='loved'?'A happy tabby cat surrounded by hearts':state==='resting'?'A tabby cat resting in a loaf pose':'A tabby cat giving side-eye while walking');}
 function shuffle(a){return a.slice().sort(()=>Math.random()-.5)}
 function nextCat(){
- round++;const cat=CATS[Math.floor(Math.random()*CATS.length)];setCatState('walking');$('cat-name').textContent=cat.name;$('cat-vibe').textContent=cat.vibe;$('prompt').textContent=cat.prompt;
+ round++;const cat=CATS[Math.floor(Math.random()*CATS.length)];setCatState(score>=12?'loved':'walking');$('cat-name').textContent=cat.name;$('cat-vibe').textContent=cat.vibe;$('prompt').textContent=cat.prompt;
  $('options').innerHTML=shuffle(cat.lines.map((x,i)=>({line:x[0],value:x[1],key:i}))).map(x=>'<button class="rizz-choice" data-value="'+x.value+'" data-line="'+x.key+'">'+x.line+'</button>').join('');
  $('options').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>choose(b,cat)));locked=false;
 }
