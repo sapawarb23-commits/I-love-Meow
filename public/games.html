@@ -397,6 +397,9 @@
     });
   });
 
+  const brainBest = document.getElementById('braincell-best-pill');
+  if (brainBest) brainBest.textContent = 'Best: ' + (localStorage.getItem('ilm_braincell_best') || '0');
+
   renderFeatured();
   renderSeasonal();
   loadHub();
