@@ -1456,3 +1456,229 @@ img,svg{ display:block; }
   .games-grid .game-tile,.game-tile .tile-emoji,
   .arcade-chip,.arcade-featured .btn,.game-tile .btn{ transition:none !important; }
 }
+
+
+/* ============================================================
+   CAT ARCADE — festival mode
+   Extra visual personality, while keeping every game mechanic intact.
+   ============================================================ */
+.arcade-hero{
+  min-height:230px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  border-radius:30px;
+  background:
+    radial-gradient(ellipse at 8% 100%,rgba(255,177,194,.48),transparent 38%),
+    radial-gradient(ellipse at 92% 0%,rgba(255,207,112,.48),transparent 35%),
+    linear-gradient(125deg,#fff6e9 0%,#ffe7ed 48%,#eee8ff 100%);
+}
+.arcade-sign{
+  font-size:clamp(36px,5.8vw,58px);
+  letter-spacing:-1.8px;
+  line-height:1.08;
+  transform:rotate(-1deg);
+}
+.arcade-hero .tagline{
+  font-size:15px;
+  font-weight:600;
+}
+.arcade-hero-stats{
+  margin-top:25px;
+  gap:10px;
+}
+.arcade-chip{
+  border-radius:18px;
+  backdrop-filter:blur(8px);
+}
+.arcade-chip b{ font-size:16px; }
+.arcade-chip small{
+  display:block;
+  font-size:10px;
+  letter-spacing:.045em;
+  text-transform:uppercase;
+  font-weight:800;
+}
+.arcade-featured{
+  border-radius:28px;
+  min-height:190px;
+  gap:24px;
+  box-shadow:0 14px 34px rgba(190,116,92,.13);
+}
+.arcade-featured .feat-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  border-radius:999px;
+  padding:7px 12px;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+}
+.arcade-featured h3{ margin:12px 0 6px; }
+.arcade-featured .btn,
+.game-tile .btn{
+  border-radius:999px;
+  font-weight:800;
+  letter-spacing:.01em;
+}
+.arcade-seasonal,
+.arcade-tournament{
+  border-radius:22px;
+  position:relative;
+  overflow:hidden;
+}
+.arcade-seasonal::after{
+  content:'✿  ✦  ✿';
+  position:absolute;
+  right:18px;
+  bottom:10px;
+  color:rgba(206,119,145,.22);
+  font-size:22px;
+  letter-spacing:7px;
+  pointer-events:none;
+}
+.arcade-tournament .trophy-row{
+  font-weight:800;
+}
+.arcade-section-title{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-family:'Baloo 2',sans-serif;
+  font-size:25px;
+  letter-spacing:-.3px;
+}
+.arcade-section-title > span:first-child{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+}
+.arcade-section-title .line{
+  height:3px;
+  border-radius:99px;
+  flex:1;
+}
+.games-grid{
+  gap:20px;
+}
+.game-tile{
+  min-height:270px;
+  border-radius:30px;
+  padding:26px;
+}
+.game-tile.rhythm-tile{
+  background:
+    radial-gradient(circle at 90% 18%,rgba(255,255,255,.8),transparent 26%),
+    linear-gradient(145deg,#ffd9c8,#fff0e7 72%);
+}
+.game-tile.flyer-tile{
+  background:
+    radial-gradient(circle at 90% 18%,rgba(255,255,255,.82),transparent 26%),
+    linear-gradient(145deg,#dcecff,#f0e8ff 72%);
+}
+.game-tile .tile-emoji{
+  width:94px;
+  height:94px;
+  border-radius:30px;
+  font-size:52px;
+  box-shadow:0 12px 25px rgba(99,76,87,.09);
+}
+.game-tile h3{
+  font-family:'Baloo 2',sans-serif;
+  font-size:23px;
+  letter-spacing:-.35px;
+}
+.game-tile p{
+  font-size:13px;
+}
+.game-tile .best-score-pill{
+  border-radius:999px;
+  font-weight:800;
+}
+.game-tile.locked-tile{
+  min-height:205px;
+  border:2px dashed rgba(183,151,184,.42);
+  background:linear-gradient(145deg,#fbf0f5,#f2efff);
+}
+.game-tile.locked-tile:nth-child(4){ background:linear-gradient(145deg,#eff5ff,#eaf9f8); }
+.game-tile.locked-tile:nth-child(5){ background:linear-gradient(145deg,#fff5df,#fff0e9); }
+.game-tile.locked-tile:nth-child(6){ background:linear-gradient(145deg,#eaf8ef,#f2f5ff); }
+.game-tile.locked-tile .soon-badge{
+  display:inline-flex;
+  width:max-content;
+  border-radius:999px;
+  font-weight:800;
+}
+.daily-challenge-card{
+  border-radius:24px;
+  box-shadow:0 12px 28px rgba(190,116,92,.08);
+}
+.daily-challenge-card .badge{
+  border-radius:999px;
+  padding:7px 11px;
+  font-weight:800;
+}
+.challenge-progress-track{
+  height:11px;
+  border-radius:99px;
+  overflow:hidden;
+}
+.challenge-progress-fill{
+  border-radius:99px;
+}
+.hub-row .card{
+  border-radius:24px;
+  box-shadow:0 8px 24px rgba(70,48,65,.045);
+}
+.hub-row .card > h3{
+  font-family:'Baloo 2',sans-serif;
+  font-size:19px !important;
+}
+.period-tabs button{
+  font-weight:800;
+  transition:background .18s ease,transform .18s ease;
+}
+.period-tabs button:hover{ transform:translateY(-1px); }
+.leaderboard-row{
+  border-radius:12px;
+  margin:3px 0;
+}
+.achv-tile{
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.achv-tile:hover{
+  transform:translateY(-3px) rotate(-.5deg);
+  box-shadow:0 9px 20px rgba(100,75,100,.08);
+}
+:root[data-theme="dark"] .arcade-hero{
+  background:
+    radial-gradient(ellipse at 8% 100%,rgba(255,145,77,.17),transparent 38%),
+    radial-gradient(ellipse at 92% 0%,rgba(191,151,255,.14),transparent 35%),
+    linear-gradient(125deg,#302832,#302431 48%,#29263a);
+}
+:root[data-theme="dark"] .game-tile.rhythm-tile{
+  background:linear-gradient(145deg,#50352f,#392b32);
+}
+:root[data-theme="dark"] .game-tile.flyer-tile{
+  background:linear-gradient(145deg,#2d4051,#382e4b);
+}
+:root[data-theme="dark"] .game-tile.locked-tile,
+:root[data-theme="dark"] .game-tile.locked-tile:nth-child(4),
+:root[data-theme="dark"] .game-tile.locked-tile:nth-child(5),
+:root[data-theme="dark"] .game-tile.locked-tile:nth-child(6){
+  background:linear-gradient(145deg,#2c2934,#292633);
+  border-color:rgba(255,199,214,.2);
+}
+:root[data-theme="dark"] .arcade-seasonal::after{ color:rgba(255,199,214,.13); }
+@media(max-width:760px){
+  .arcade-hero{ min-height:0; }
+  .arcade-sign{ font-size:clamp(32px,8vw,44px); }
+  .arcade-hero-stats{ margin-top:18px; }
+  .game-tile{ min-height:250px; }
+  .arcade-section-title{ font-size:22px; }
+}
+@media(prefers-reduced-motion:reduce){
+  .achv-tile,.period-tabs button{ transition:none !important; }
+}
