@@ -1682,3 +1682,20 @@ img,svg{ display:block; }
 @media(prefers-reduced-motion:reduce){
   .achv-tile,.period-tabs button{ transition:none !important; }
 }
+
+
+/* One Brain Cell Left — brainrot arcade tile */
+.game-tile.braincell-tile{
+  background:
+    radial-gradient(circle at 88% 16%,rgba(255,255,255,.82),transparent 25%),
+    linear-gradient(145deg,#FFE0E9 0%,#F1E7FF 58%,#FFF0D9 100%);
+}
+.game-tile.braincell-tile .tile-emoji{
+  background:rgba(255,255,255,.76);
+}
+:root[data-theme="dark"] .game-tile.braincell-tile{
+  background:linear-gradient(145deg,#49303B,#342D4C 65%,#493329);
+}
+:root[data-theme="dark"] .game-tile.braincell-tile .tile-emoji{
+  background:rgba(255,255,255,.1);
+}
