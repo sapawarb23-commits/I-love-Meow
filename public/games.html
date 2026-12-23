@@ -117,6 +117,13 @@
       <p>30 seconds of trick instructions, questionable decisions, and instant regret.</p>
       <a href="/game-one-braincell.html" class="btn">Test your brain cell</a>
     </div>
+    <div class="card game-tile braincell-tile arcade-in d3">
+      <span class="tile-emoji">😼</span>
+      <span class="best-score-pill" id="rizz-best-pill">Best: 0</span>
+      <h3>Rizz the Cat 💘</h3>
+      <p>Pick your best lines, win over chaotic cats, and collect aura. Three chances. Infinite embarrassment.</p>
+      <a href="/game-rizz-cat.html" class="btn">Shoot your shot</a>
+    </div>
     <div class="card game-tile locked-tile arcade-in d3">
       <span class="tile-emoji">🧩</span>
       <h3>Cat Memory Match</h3>
@@ -216,6 +223,7 @@
     { game: 'rhythm', emoji: '🥁', title: 'Bongo Cat: Paw Percussion', desc: 'Tap the beat as paws fall down the lanes. Chain hits for combo multipliers.', href: '/game-rhythm.html' },
     { game: 'flyer', emoji: '🐈\u200d⬛', title: 'Nyan Cat Runner: Sky Loaf', desc: 'Dodge obstacles, grab Fish Coins & stars, and ride the rainbow as far as you can.', href: '/game-flyer.html' },
     { game: 'braincell', emoji: '🫠', title: 'One Brain Cell Left 💀', desc: '30 seconds of trick instructions, questionable decisions, and instant regret.', href: '/game-one-braincell.html' },
+    { game: 'rizz', emoji: '😼', title: 'Rizz the Cat 💘', desc: 'Pick your best lines, win over chaotic cats, and collect aura.', href: '/game-rizz-cat.html' },
   ];
 
   function pickFeatured() {
@@ -399,6 +407,8 @@
 
   const brainBest = document.getElementById('braincell-best-pill');
   if (brainBest) brainBest.textContent = 'Best: ' + (localStorage.getItem('ilm_braincell_best') || '0');
+  const rizzBest = document.getElementById('rizz-best-pill');
+  if (rizzBest) rizzBest.textContent = 'Best: ' + (localStorage.getItem('ilm_rizz_best') || '0');
 
   renderFeatured();
   renderSeasonal();
