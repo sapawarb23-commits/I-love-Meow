@@ -3,9 +3,19 @@
   if (typeof Meow === 'undefined' || !Meow.requireAuth()) return;
   Meow.renderNav('virtual-cat');
   const userKey = 'ilm_virtual_cat_' + (Meow.user?.id || 'guest');
-  const defaults = {name:'Mochi',cat:'black',accessory:'none',hunger:80,happiness:80,energy:80,level:1,x:50,mood:'CURIOUS'};
+  const defaults = {name:'Mochi',cat:'black',accessory:'none',ownedCats:['black','white'],ownedAccessories:['none','cap','bow'],catAccessories:{black:'none',white:'none'},hunger:80,happiness:80,energy:80,level:1,x:50,mood:'CURIOUS'};
   let state = {...defaults};
-  try { state = {...defaults,...JSON.parse(localStorage.getItem(userKey) || '{}')}; } catch {}
+  try {
+    const savedState = JSON.parse(localStorage.getItem(userKey) || '{}');
+    state = {...defaults,...savedState};
+    state.ownedCats = Array.isArray(savedState.ownedCats) ? savedState.ownedCats : ['black','white'];
+    state.ownedAccessories = Array.isArray(savedState.ownedAccessories) ? savedState.ownedAccessories : ['none','cap','bow'];
+    state.catAccessories = {...defaults.catAccessories,...(savedState.catAccessories || {})};
+    if (savedState.catAccessories?.[state.cat] === undefined && savedState.accessory) state.catAccessories[state.cat] = savedState.accessory;
+    state.accessory = state.catAccessories[state.cat] || 'none';
+  } catch {
+    state = {...defaults};
+  }
   const $ = id => document.getElementById(id);
   let bondState = null;
   function bondTier(days) {
@@ -119,7 +129,16 @@
 
   const palettes = {
     black:{outline:'#17151d',body:'#292630',shade:'#201e27',light:'#514b5b',highlight:'#777080',ear:'#e88fa5',muzzle:'#f1d9d5',eye:'#f5d66f',shine:'#fff8dc',nose:'#e98da5'},
-    white:{outline:'#a99d91',body:'#fff8ed',shade:'#e8ded1',light:'#ffffff',highlight:'#fffdf8',ear:'#efa0b2',muzzle:'#f3deda',eye:'#8fbd87',shine:'#ffffff',nose:'#df879e'}
+    white:{outline:'#a99d91',body:'#fff8ed',shade:'#e8ded1',light:'#ffffff',highlight:'#fffdf8',ear:'#efa0b2',muzzle:'#f3deda',eye:'#8fbd87',shine:'#ffffff',nose:'#df879e'},
+    orange:{outline:'#75452f',body:'#e99a4b',shade:'#bd6c37',light:'#f4bd70',highlight:'#ffe0a2',ear:'#e88fa5',muzzle:'#fff0dc',eye:'#76a96d',shine:'#fff',nose:'#d98291'},
+    grey:{outline:'#4c5664',body:'#8793a3',shade:'#667282',light:'#aeb9c7',highlight:'#d8e0e8',ear:'#e9a0b1',muzzle:'#f4e6e4',eye:'#d5b76b',shine:'#fff',nose:'#d98b9f'},
+    brown:{outline:'#493126',body:'#8d5c3f',shade:'#68432f',light:'#b77c55',highlight:'#dfb18a',ear:'#e89aaa',muzzle:'#f2dfd5',eye:'#d9bd69',shine:'#fff',nose:'#d9859b'},
+    calico:{outline:'#5a4037',body:'#f0e5d4',shade:'#c7a58c',light:'#fff5e7',highlight:'#fff',ear:'#e99eae',muzzle:'#fff0e5',eye:'#8dbb85',shine:'#fff',nose:'#d9859b'},
+    siamese:{outline:'#51403b',body:'#f1dfc8',shade:'#b59a87',light:'#fff0dc',highlight:'#fff8ed',ear:'#8a665d',muzzle:'#fff0e5',eye:'#6fa9c8',shine:'#fff',nose:'#8a665d'},
+    tortoiseshell:{outline:'#302927',body:'#3d3530',shade:'#bd7045',light:'#655047',highlight:'#d99562',ear:'#d98a9b',muzzle:'#e9d5cf',eye:'#d9bb68',shine:'#fff',nose:'#d9859b'},
+    'russian-blue':{outline:'#414d60',body:'#687b94',shade:'#4d5f76',light:'#91a4bb',highlight:'#c5d2df',ear:'#e89aaa',muzzle:'#eee1df',eye:'#c5ad67',shine:'#fff',nose:'#d9859b'},
+    ragdoll:{outline:'#55433f',body:'#f0e4d3',shade:'#a58a7e',light:'#fff4e7',highlight:'#fff',ear:'#8a6b63',muzzle:'#fff0e5',eye:'#73a9c5',shine:'#fff',nose:'#8a6b63'},
+    persian:{outline:'#736b69',body:'#eee9e2',shade:'#c9c2bb',light:'#fffaf3',highlight:'#fff',ear:'#eaa2b1',muzzle:'#fff1ed',eye:'#86a9c9',shine:'#fff',nose:'#d9859b'}
   };
   const svgNS = 'http://www.w3.org/2000/svg';
   function drawCat(){
@@ -164,6 +183,20 @@
     block(7,21,4,2,p.light);block(13,21,4,2,p.light);
     block(8,22,3,1,p.highlight);block(13,22,3,1,p.highlight);
 
+    // Breed-specific coat markings keep each unlocked cat visually distinct.
+    if (state.cat === 'orange') {
+      block(5,16,2,1,p.shade); block(17,16,2,1,p.shade); block(6,18,2,1,p.shade); block(16,18,2,1,p.shade);
+    } else if (state.cat === 'brown') {
+      block(5,15,2,2,p.shade); block(17,15,2,2,p.shade); block(7,18,2,1,p.shade); block(15,18,2,1,p.shade);
+    } else if (state.cat === 'calico') {
+      block(6,8,3,3,p.shade); block(15,16,3,3,'#d9844f'); block(5,18,2,2,'#d9844f');
+    } else if (state.cat === 'siamese' || state.cat === 'ragdoll') {
+      block(5,5,3,3,p.shade); block(16,5,3,3,p.shade); block(5,18,3,3,p.shade); block(16,18,3,3,p.shade);
+    } else if (state.cat === 'tortoiseshell') {
+      block(6,8,3,2,'#d58a4f'); block(15,9,3,2,'#c58a57'); block(5,17,3,2,'#d58a4f'); block(16,18,3,2,'#c58a57');
+    } else if (state.cat === 'persian') {
+      block(6,17,2,2,p.light); block(16,17,2,2,p.light);
+    }
     // Face: big sparkling eyes, rosy cheeks, tiny nose and smile.
     block(7,10,3,3,p.outline);block(14,10,3,3,p.outline);
     block(8,10,2,2,p.eye);block(14,10,2,2,p.eye);
@@ -188,15 +221,31 @@
     const lids=group('cat-eyelids');
     block(8,10,2,2,p.body,lids); block(14,10,2,2,p.body,lids);
   }
-  function save(){localStorage.setItem(userKey,JSON.stringify(state));}
+  function save(){
+    state.catAccessories = state.catAccessories || {};
+    state.catAccessories[state.cat] = state.accessory || 'none';
+    localStorage.setItem(userKey,JSON.stringify(state));
+  }
   function render(){
     $('cat-name').value=state.name;
     $('hunger-value').textContent=state.hunger+'%';$('happy-value').textContent=state.happiness+'%';$('energy-value').textContent=state.energy+'%';
     $('hunger-bar').style.width=state.hunger+'%';$('happy-bar').style.width=state.happiness+'%';$('energy-bar').style.width=state.energy+'%';
     $('mood-label').textContent='MOOD: '+state.mood;
     $('cat-level').textContent='Level '+state.level;
-    document.querySelectorAll('.cat-choice').forEach(b=>b.classList.toggle('selected',b.dataset.cat===state.cat));
-    document.querySelectorAll('.accessory-choice').forEach(b=>b.classList.toggle('selected',b.dataset.accessory===state.accessory));
+    document.querySelectorAll('.cat-choice').forEach(b=>{
+      const owned=state.ownedCats.includes(b.dataset.cat);
+      b.classList.toggle('selected',b.dataset.cat===state.cat);
+      b.classList.toggle('locked',!owned);
+      const label=b.querySelector('small');
+      if(label && owned) label.textContent=b.dataset.price==='0'?'OWNED · FREE':'OWNED';
+    });
+    document.querySelectorAll('.accessory-choice').forEach(b=>{
+      const owned=state.ownedAccessories.includes(b.dataset.accessory);
+      b.classList.toggle('selected',b.dataset.accessory===state.accessory);
+      b.classList.toggle('locked',!owned);
+      const label=b.querySelector('small');
+      if(label && owned) label.textContent=b.dataset.price==='0'?'OWNED':'OWNED';
+    });
     $('pixel-accessory').className='pixel-accessory '+(state.accessory==='none'?'':state.accessory);
     drawCat(); save();
   }
@@ -235,6 +284,21 @@
     bubble.textContent=symbol; bubble.className='cat-reaction '+kind+' visible';
     clearTimeout(reactionTimer); reactionTimer=setTimeout(()=>bubble.classList.remove('visible'),1100);
   }
+  function playEmote(name, isPreview=false){
+    const classes=['emote-wave','emote-dance','emote-love','emote-twirl','emote-sparkle','emote-stretch','emote-blink'];
+    pet.classList.remove(...classes);
+    void pet.offsetWidth;
+    pet.classList.add('emote-'+name);
+    const reactions={wave:'👋',dance:'💃',love:'💗',twirl:'🌀',sparkle:'🌟',stretch:'🐾',blink:'♡'};
+    react(reactions[name]||'✨','purr');
+    if(isPreview) $('emote-status').textContent='Previewing '+name.replace('-',' ')+'! No purchase has been made.';
+    clearTimeout(pet.emoteTimer);
+    pet.emoteTimer=setTimeout(()=>pet.classList.remove('emote-'+name),1900);
+  }
+  document.querySelectorAll('[data-emote-preview]').forEach(button=>button.addEventListener('click',()=>{
+    playEmote(button.dataset.emotePreview,true);
+    if(window.ilmTrack)window.ilmTrack('mochi','emote_previewed',{item:button.dataset.emotePreview});
+  }));
   function walkTo(pct){
     const old=parseFloat(pet.style.left)||state.x||50;
     const next=Math.max(12,Math.min(88,pct));
@@ -245,8 +309,28 @@
     save();
   }
   $('cat-name').addEventListener('input',e=>{state.name=e.target.value.slice(0,18);save();});
-  document.querySelectorAll('.cat-choice').forEach(b=>b.addEventListener('click',()=>{state.cat=b.dataset.cat;render();message(state.name+' has a new look!','CURIOUS');if(window.ilmTrack)window.ilmTrack('mochi','cat_style_selected',{item:b.dataset.cat});}));
-  document.querySelectorAll('.accessory-choice').forEach(b=>b.addEventListener('click',()=>{state.accessory=b.dataset.accessory;render();message('Looking stylish, '+state.name+'!','HAPPY');heart();if(window.ilmTrack)window.ilmTrack('mochi','accessory_selected',{item:b.dataset.accessory});}));
+  document.querySelectorAll('.cat-choice').forEach(b=>b.addEventListener('click',()=>{
+    const nextCat=b.dataset.cat;
+    if(!state.ownedCats.includes(nextCat)){
+      $('action-message').textContent='This breed is in the collection shop. Checkout is coming soon! 🐾';
+      return;
+    }
+    state.catAccessories[state.cat]=state.accessory;
+    state.cat=nextCat;
+    state.accessory=state.catAccessories[nextCat]||'none';
+    render();message(state.name+' has a new look!','CURIOUS');
+    if(window.ilmTrack)window.ilmTrack('mochi','cat_style_selected',{item:nextCat});
+  }));
+  document.querySelectorAll('.accessory-choice').forEach(b=>b.addEventListener('click',()=>{
+    const item=b.dataset.accessory;
+    if(!state.ownedAccessories.includes(item)){
+      $('action-message').textContent='This accessory is coming to the shop soon! 🎀';
+      return;
+    }
+    state.accessory=item;state.catAccessories[state.cat]=item;
+    render();message('Looking stylish, '+state.name+'!','HAPPY');heart();
+    if(window.ilmTrack)window.ilmTrack('mochi','accessory_selected',{item});
+  }));
   document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{
     pet.classList.remove('sleeping');
     switch(b.dataset.action){
@@ -288,6 +372,7 @@
     let x=parseFloat(pet.style.left)||50;
     if(x>82)direction=-1;if(x<18)direction=1;
     walkTo(x+direction*4);
+    if(Math.random()<.16) playEmote(['stretch','blink','wave'][Math.floor(Math.random()*3)]);
     if(Date.now()-lastIdleSpeech>45000 && Math.random()<.22){speak('idle',true);lastIdleSpeech=Date.now();}
   },4200);
 
