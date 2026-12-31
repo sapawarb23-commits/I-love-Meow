@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script defer src="/analytics.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>My Listings &amp; Enquiries — Foster &amp; Adopt — I Love Meow</title>
+<meta name="robots" content="noindex,follow">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pawfind.css">
+<script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="bg-blobs" id="bg-blobs"></div>
+<div class="mobile-dock" id="mobile-dock"></div>
+<div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
+<main class="wrap page pf-page">
+  <a class="pf-back" href="/pawfind.html">← Back to Foster &amp; Adopt</a>
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+    <h1 class="cute" style="font-size:30px;">My Listings &amp; Enquiries 💌</h1>
+    <a class="btn btn-primary" href="/pawfind-submit.html">＋ List a Cat</a>
+  </div>
+
+  <div class="pf-tabs" role="tablist">
+    <button type="button" class="active" data-tab="received" id="tab-received">Received Enquiries</button>
+    <button type="button" data-tab="sent" id="tab-sent">My Enquiries</button>
+    <button type="button" data-tab="listings" id="tab-listings">My Listings</button>
+  </div>
+
+  <div id="pf-inbox-root" class="pf-inbox-list">
+    <div class="card pf-empty">🐾 Loading your Foster &amp; Adopt inbox…</div>
+  </div>
+</main>
+
+<script src="/app.js"></script>
+<script>
+  if (!Meow.requireAuth()) throw new Error('redirecting');
+  Meow.renderNav('pawfind');
+
+  const root = document.getElementById('pf-inbox-root');
+  let tab = 'received';
+  let data = { received: [], sent: [], myListings: [] };
+  const esc = (x) => Meow.escapeHtml(x || '');
+
+  function statusLabel(s) {
+    return {
+      new: 'Pending',
+      pending: 'Pending',
+      accepted: 'Accepted ✓',
+      declined: 'Declined',
+      contacted: 'Contacted',
+      closed: 'Closed',
+      available: 'Available',
+      adoption_pending: 'Adoption Pending',
+      adopted: 'Adopted',
+      unavailable: 'Unavailable',
+    }[s] || s;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    try { return Meow.timeAgo(iso); } catch { return iso; }
+  }
+
+  function updateTabCounts() {
+    document.getElementById('tab-received').textContent = `Received (${data.received.length})`;
+    document.getElementById('tab-sent').textContent = `My Enquiries (${data.sent.length})`;
+    document.getElementById('tab-listings').textContent = `My Listings (${data.myListings.length})`;
+  }
+
+  function render() {
+    updateTabCounts();
+
+    if (tab === 'listings') {
+      const rows = data.myListings || [];
+      if (!rows.length) {
+        root.innerHTML = `<div class="card pf-empty">
+          <div style="font-size:38px; margin-bottom:8px;">🐱</div>
+          <p class="pf-note" style="margin-bottom:14px;">You haven’t listed any foster cats yet.</p>
+          <a class="btn btn-primary" href="/pawfind-submit.html">＋ Create Your First Listing</a>
+        </div>`;
+        return;
+      }
+      root.innerHTML = rows.map((x) => `
+        <article class="pf-inbox-card" data-listing-id="${esc(x.id)}">
+          <div class="pf-inbox-head">
+            <div>
+              <h2><a class="pf-card-title" href="/pawfind-detail.html?id=${encodeURIComponent(x.id)}">${esc(x.cat_name)}</a></h2>
+              <div class="pf-meta">${esc(x.age)} · ${esc(x.gender)} · 📍 ${esc(x.locality)}</div>
+            </div>
+            <span class="pf-badge pf-status-${esc(x.status)}">${esc(statusLabel(x.status))}</span>
+          </div>
+          <div class="pf-actions">
+            <select class="pf-status-select" data-listing-status="${esc(x.id)}" style="width:auto; min-width:160px;">
+              <option value="available" ${x.status === 'available' ? 'selected' : ''}>Available</option>
+              <option value="adoption_pending" ${x.status === 'adoption_pending' ? 'selected' : ''}>Adoption Pending</option>
+              <option value="adopted" ${x.status === 'adopted' ? 'selected' : ''}>Adopted</option>
+              <option value="unavailable" ${x.status === 'unavailable' ? 'selected' : ''}>Unavailable</option>
+            </select>
+            <a class="btn btn-ghost" href="/pawfind-submit.html?edit=${encodeURIComponent(x.id)}">✏️ Edit</a>
+            <button type="button" class="btn btn-danger" data-delete-listing="${esc(x.id)}">🗑️ Delete</button>
+          </div>
+        </article>
+      `).join('');
+
+      root.querySelectorAll('[data-listing-status]').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          sel.disabled = true;
+          try {
+            await Meow.api('/api/pawfind/my-listings/' + encodeURIComponent(sel.dataset.listingStatus) + '/status', {
+              method: 'PATCH',
+              body: { status: sel.value },
+            });
+            Meow.toast('Listing status updated 🐾');
+            await load();
+          } catch (err) {
+            Meow.toast(err.message);
+            sel.disabled = false;
+          }
+        });
+      });
+
+      root.querySelectorAll('[data-delete-listing]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Delete this listing permanently?')) return;
+          btn.disabled = true;
+          try {
+            await Meow.api('/api/pawfind/my-listings/' + encodeURIComponent(btn.dataset.deleteListing), { method: 'DELETE' });
+            Meow.toast('Listing deleted');
+            await load();
+          } catch (err) {
+            Meow.toast(err.message);
+            btn.disabled = false;
+          }
+        });
+      });
+      return;
+    }
+
+    const isReceived = tab === 'received';
+    const rows = isReceived ? (data.received || []) : (data.sent || []);
+    if (!rows.length) {
+      root.innerHTML = `<div class="card pf-empty">
+        <div style="font-size:38px; margin-bottom:8px;">💌</div>
+        <p class="pf-note">${isReceived ? 'No enquiries received for your listings yet.' : 'You haven’t sent any adoption enquiries yet.'}</p>
+      </div>`;
+      return;
+    }
+
+    root.innerHTML = rows.map((x) => `
+      <article class="pf-inbox-card">
+        <div class="pf-inbox-head">
+          <div>
+            <h2><a class="pf-card-title" href="/pawfind-detail.html?id=${encodeURIComponent(x.listing_id)}">${esc(x.cat_name)}</a></h2>
+            <div class="pf-meta">📍 ${esc(x.locality)} · ${formatDate(x.created_at)} · Listing: <b>${esc(statusLabel(x.listing_status))}</b></div>
+          </div>
+          <span class="pf-badge pf-status-${esc(x.status)}">${esc(statusLabel(x.status))}</span>
+        </div>
+
+        <p class="pf-message">${esc(x.message)}</p>
+
+        ${isReceived ? `
+          <div class="pf-contact-box">
+            <b>Applicant:</b> ${esc(x.applicant_name)} (@${esc(x.adopter_username)})<br>
+            <b>Contact:</b> ${esc(x.contact_details)}${x.adopter_email && x.contact_details !== x.adopter_email ? ` · ${esc(x.adopter_email)}` : ''}
+          </div>
+          <div class="pf-actions">
+            <button type="button" class="btn pf-btn-accept" data-enq-id="${esc(x.id)}" data-enq-status="accepted" ${x.status === 'accepted' ? 'disabled' : ''}>✓ Accept</button>
+            <button type="button" class="btn pf-btn-decline" data-enq-id="${esc(x.id)}" data-enq-status="declined" ${x.status === 'declined' ? 'disabled' : ''}>✕ Decline</button>
+          </div>
+        ` : `
+          <div class="pf-meta" style="margin-bottom:0;">Sent to <b>${esc(x.foster_name)}</b> · Status: <b>${esc(statusLabel(x.status))}</b></div>
+        `}
+      </article>
+    `).join('');
+
+    root.querySelectorAll('[data-enq-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          await Meow.api('/api/pawfind/enquiries/' + encodeURIComponent(btn.dataset.enqId), {
+            method: 'PATCH',
+            body: { status: btn.dataset.enqStatus },
+          });
+          Meow.toast(`Enquiry marked as ${btn.dataset.enqStatus}`);
+          await load();
+        } catch (err) {
+          Meow.toast(err.message);
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  async function load() {
+    try {
+      data = await Meow.api('/api/pawfind/inbox');
+      render();
+    } catch (err) {
+      root.innerHTML = `<div class="card pf-empty">${esc(err.message || 'Could not load inbox.')}</div>`;
+    }
+  }
+
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tab = btn.dataset.tab;
+      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+      render();
+    });
+  });
+
+  load();
+</script>
+</body>
+</html>

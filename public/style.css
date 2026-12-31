@@ -177,10 +177,10 @@ img,svg{ display:block; }
   background:none; border:none; cursor:pointer; font-family:'Inter'; position:relative; z-index:1; white-space:nowrap;
   transition: opacity var(--duration-base), color var(--duration-base);
 }
-@media (min-width: 761px) and (max-width: 960px) {
-  .brand { font-size: 16.5px; }
-  .app-nav-links { gap: 2px; }
-  .app-nav-links a, .app-nav-links button { font-size: 13px; padding: 7px 10px; }
+@media (min-width: 761px) and (max-width: 1020px) {
+  .brand { font-size: 16px; }
+  .app-nav-links { gap: 1px; }
+  .app-nav-links a, .app-nav-links button { font-size: 12.5px; padding: 7px 9px; }
 }
 .app-nav-links a:hover, .app-nav-links button:hover{ opacity:1; }
 .app-nav-links .active{ opacity:1; }
@@ -1845,6 +1845,18 @@ button, a, select, input[type="button"], input[type="submit"] {
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 100%;
+  }
+  @media (max-width: 390px) {
+    .mobile-dock {
+      padding-left: max(4px, var(--safe-left));
+      padding-right: max(4px, var(--safe-right));
+    }
+    .mobile-dock a .dock-icon {
+      font-size: 18px;
+    }
+    .mobile-dock a .dock-label {
+      font-size: 9.5px;
+    }
   }
   .mobile-dock a.active {
     opacity: 1;

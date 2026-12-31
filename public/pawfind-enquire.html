@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script defer src="/analytics.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Adoption Enquiry — Foster &amp; Adopt — I Love Meow</title>
+<meta name="robots" content="noindex,follow">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pawfind.css">
+<script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="bg-blobs" id="bg-blobs"></div>
+<div class="mobile-dock" id="mobile-dock"></div>
+<div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
+<main class="wrap page pf-page">
+  <section class="pf-panel">
+    <a class="pf-back" id="pf-back-link" href="/pawfind.html">← Back to Foster &amp; Adopt</a>
+    <div id="pf-content" style="margin-top:8px;">🐾 Loading cat details…</div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+<script>
+  if (!Meow.requireAuth()) throw new Error('redirecting');
+  Meow.renderNav('pawfind');
+
+  const root = document.getElementById('pf-content');
+  const listingId = new URLSearchParams(location.search).get('id');
+  const esc = (x) => Meow.escapeHtml(x || '');
+
+  if (listingId) {
+    document.getElementById('pf-back-link').href = '/pawfind-detail.html?id=' + encodeURIComponent(listingId);
+    document.getElementById('pf-back-link').textContent = '← Back to Cat Profile';
+  }
+
+  async function load() {
+    if (!listingId) {
+      root.textContent = 'No cat was selected.';
+      return;
+    }
+    try {
+      const data = await Meow.api('/api/pawfind/listings/' + encodeURIComponent(listingId));
+      const c = data.listing;
+      const myEnq = data.my_enquiry;
+
+      if (c.is_owner) {
+        root.innerHTML = `<div style="text-align:center; padding:18px;">
+          <h1 class="cute">This is your own listing</h1>
+          <p class="pf-note" style="margin:8px 0 16px;">Check your Foster &amp; Adopt inbox to review incoming enquiries for ${esc(c.cat_name)}.</p>
+          <a class="btn btn-primary" href="/pawfind-inbox.html">Open Inbox</a>
+        </div>`;
+        return;
+      }
+      if (c.status !== 'available') {
+        root.innerHTML = `<div style="text-align:center; padding:18px;">
+          <div style="font-size:42px;">🐾</div>
+          <h1 class="cute">${esc(c.cat_name)} is no longer available</h1>
+          <p class="pf-note" style="margin:8px 0 16px;">This cat is currently marked as <b>${esc(c.status)}</b> and is not accepting new enquiries.</p>
+          <a class="btn btn-primary" href="/pawfind.html">Browse Other Cats</a>
+        </div>`;
+        return;
+      }
+      if (myEnq) {
+        root.innerHTML = `<div style="text-align:center; padding:18px;">
+          <div style="font-size:42px;">💌</div>
+          <h1 class="cute">Enquiry already sent!</h1>
+          <p class="pf-note" style="margin:8px 0 14px;">You already submitted an enquiry for ${esc(c.cat_name)}. Status: <span class="pf-badge pf-status-${esc(myEnq.status)}">${esc(myEnq.status)}</span></p>
+          <a class="btn btn-primary" href="/pawfind-inbox.html">View My Enquiries</a>
+        </div>`;
+        return;
+      }
+
+      root.innerHTML = `
+        <h1 class="cute" style="font-size:28px; margin-bottom:4px;">Enquire about ${esc(c.cat_name)} 💌</h1>
+        <p class="pf-meta">${esc(c.age)} · ${esc(c.gender)}${c.breed ? ' · ' + esc(c.breed) : ''} · 📍 ${esc(c.locality)} · Listed by ${esc(c.foster_name)}</p>
+
+        <form id="pf-enquiry" style="margin-top:16px;">
+          <div class="pf-field">
+            <label for="applicant_name">Your name *</label>
+            <input id="applicant_name" required maxlength="100" value="${esc(Meow.user?.username || '')}" placeholder="Your full name">
+          </div>
+          <div class="pf-field">
+            <label for="contact_details">Contact details (phone / WhatsApp / email) *</label>
+            <input id="contact_details" required maxlength="150" value="${esc(Meow.user?.email || '')}" placeholder="How the foster home can reach you">
+          </div>
+          <div class="pf-field">
+            <label for="message">Why would you love to adopt ${esc(c.cat_name)}? *</label>
+            <textarea id="message" required maxlength="1200" placeholder="Share a bit about your home, experience with cats, and why you'd like to adopt."></textarea>
+          </div>
+          <p class="pf-note" style="margin-bottom:14px;">
+            Your contact details are shared privately only with ${esc(c.foster_name)} and never displayed publicly.
+          </p>
+          <div id="pf-error" role="alert"></div>
+          <button type="submit" id="pf-send-btn" class="btn btn-primary btn-block">Send Adoption Enquiry 🐾</button>
+        </form>
+      `;
+
+      document.getElementById('pf-enquiry').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('pf-send-btn');
+        const errBox = document.getElementById('pf-error');
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        errBox.innerHTML = '';
+
+        const contactVal = document.getElementById('contact_details').value.trim();
+        try {
+          await Meow.api('/api/pawfind/listings/' + encodeURIComponent(listingId) + '/enquiries', {
+            method: 'POST',
+            body: {
+              applicant_name: document.getElementById('applicant_name').value.trim(),
+              contact_details: contactVal,
+              phone: contactVal.slice(0, 30),
+              message: document.getElementById('message').value.trim(),
+            },
+          });
+          Meow.confettiBurst();
+          root.innerHTML = `
+            <div style="text-align:center; padding:22px 10px;">
+              <div style="font-size:48px; margin-bottom:8px;">💌</div>
+              <h1 class="cute" style="font-size:28px; margin-bottom:6px;">Enquiry Sent!</h1>
+              <p class="pf-note" style="margin-bottom:18px;">
+                Your adoption enquiry for <b>${esc(c.cat_name)}</b> is now with ${esc(c.foster_name)}. Track its status (Pending, Accepted, or Declined) in your inbox.
+              </p>
+              <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <a class="btn btn-primary" href="/pawfind-inbox.html">View My Enquiries</a>
+                <a class="btn btn-ghost" href="/pawfind.html">Browse More Cats</a>
+              </div>
+            </div>`;
+        } catch (err) {
+          errBox.innerHTML = `<div class="error-msg">${esc(err.message || 'Could not send enquiry.')}</div>`;
+          btn.disabled = false;
+          btn.textContent = 'Send Adoption Enquiry 🐾';
+        }
+      });
+    } catch (err) {
+      root.innerHTML = `<div class="error-msg">${esc(err.message || 'This listing is not available.')}</div>`;
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>

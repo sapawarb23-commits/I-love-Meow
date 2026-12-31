@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script defer src="/analytics.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Foster &amp; Adopt Moderation — I Love Meow</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pawfind.css">
+<script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="bg-blobs" id="bg-blobs"></div>
+<div class="mobile-dock" id="mobile-dock"></div>
+<div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
+<main class="wrap page pf-page">
+  <a class="pf-back" href="/pawfind.html">← Back to Foster &amp; Adopt</a>
+  <h1 class="cute" style="font-size:30px; margin:4px 0 6px;">Adoption Listing Moderation</h1>
+  <p class="pf-note" style="margin-bottom:16px;">Only the configured administrator can moderate submissions.</p>
+  <div id="pf-admin-list" class="pf-inbox-list"></div>
+</main>
+
+<script src="/app.js"></script>
+<script>
+  Meow.renderNav('pawfind');
+  const root = document.getElementById('pf-admin-list');
+  const esc = (x) => Meow.escapeHtml(x || '');
+
+  async function load() {
+    try {
+      await Meow.api('/api/pawfind/admin/me');
+      const d = await Meow.api('/api/pawfind/admin/listings?status=all');
+      const rows = d.listings || [];
+      if (!rows.length) {
+        root.innerHTML = '<div class="card pf-empty">No adoption listings to review. 🐾</div>';
+        return;
+      }
+      root.innerHTML = rows.map((x) => {
+        const photos = Array.isArray(x.image_urls) ? x.image_urls : [];
+        return `
+          <article class="pf-inbox-card" data-id="${esc(x.id)}">
+            <div class="pf-inbox-head">
+              <div>
+                <h2>${esc(x.cat_name)}</h2>
+                <div class="pf-meta">${esc(x.age)} · ${esc(x.gender)} · 📍 ${esc(x.locality)} · By ${esc(x.foster_name)}</div>
+              </div>
+              <span class="pf-badge pf-status-${esc(x.status)}">${esc(x.status)}</span>
+            </div>
+            ${photos[0] ? `<img src="${esc(photos[0])}" alt="" style="width:140px; height:105px; object-fit:cover; border-radius:12px; margin:10px 0;">` : ''}
+            <p class="pf-message">${esc(x.description)}</p>
+            <div class="pf-contact-box">Contact: ${esc(x.contact_name)} · ${esc(x.contact_email)}${x.contact_phone ? ' · ' + esc(x.contact_phone) : ''}</div>
+            <div class="pf-actions">
+              <button type="button" class="btn pf-btn-accept" data-status="available">Approve / Available</button>
+              <button type="button" class="btn pf-btn-decline" data-status="rejected">Reject</button>
+            </div>
+          </article>`;
+      }).join('');
+
+      root.querySelectorAll('button[data-status]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const card = b.closest('[data-id]');
+          card.querySelectorAll('button').forEach((x) => (x.disabled = true));
+          try {
+            await Meow.api('/api/pawfind/admin/listings/' + encodeURIComponent(card.dataset.id), {
+              method: 'PATCH',
+              body: { status: b.dataset.status },
+            });
+            Meow.toast('Listing status updated');
+            await load();
+          } catch (e) {
+            Meow.toast(e.message);
+            card.querySelectorAll('button').forEach((x) => (x.disabled = false));
+          }
+        });
+      });
+    } catch (e) {
+      root.innerHTML = '<div class="card pf-empty">Access denied. Sign in with the configured administrator account.</div>';
+    }
+  }
+  load();
+</script>
+</body>
+</html>

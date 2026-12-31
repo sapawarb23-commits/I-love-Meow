@@ -10,6 +10,8 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { run, get, all, withTransaction } from './db.js';
 import { createVirtualCatService } from './virtualCat.js';
+import { createPawFindService, PAWFIND_LISTING_STATUSES } from './pawfind.js';
+import { sendPawFindEnquiryNotification } from './pawfind-email.js';
 import { hashPassword, verifyPassword, createToken, verifyToken, tooManyAttempts } from './auth.js';
 import { ApiError, V } from './validate.js';
 import { applySecurityHeaders } from './security.js';
@@ -31,6 +33,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = process.env.PORT || 3000;
 const virtualCat = createVirtualCatService({ run, get, all, withTransaction });
+const pawFind = createPawFindService(
+  { run, get, all, withTransaction },
+  {
+    sendNotification: sendPawFindEnquiryNotification,
+    requireApproval: process.env.PAWFIND_REQUIRE_APPROVAL === '1',
+  }
+);
 
 // ---------- helpers ----------
 
@@ -993,6 +1002,128 @@ route('GET', '/api/breeds/:slug', async (req, res, params) => {
     breed: { ...breed, related: relatedBreedsFor(params.slug).map(({ related, ...rest }) => rest) },
     catsOnPlatform: catCount,
   });
+});
+
+// ---- Foster & Adopt (PawFind) ----
+// Reuses pawfind_listings and pawfind_enquiries tables. Admin identity is
+// configured only in the server environment — never trusted from the client.
+function requirePawFindAdmin(user) {
+  const configuredEmail = String(process.env.PAWFIND_ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to continue.');
+  if (!configuredEmail || String(user.email || '').trim().toLowerCase() !== configuredEmail) {
+    throw new ApiError(403, 'FORBIDDEN', 'You do not have access to Foster & Adopt moderation.');
+  }
+}
+
+route('GET', '/api/pawfind/listings', async (req, res, params, query) => {
+  const viewer = await getAuthedUser(req);
+  const listings = await pawFind.listPublicListings({
+    locality: query.get('locality') || '',
+    breed: query.get('breed') || '',
+    age: query.get('age') || '',
+    status: query.get('status') || 'public',
+    search: query.get('q') || '',
+  }, viewer?.id || null);
+  sendJson(res, 200, { listings });
+});
+
+route('GET', '/api/pawfind/listings/:id', async (req, res, params) => {
+  const viewer = await getAuthedUser(req);
+  const data = await pawFind.getListingDetail(params.id, viewer?.id || null);
+  sendJson(res, 200, data);
+});
+
+route('POST', '/api/pawfind/listings', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to submit an adoption listing.');
+  if (tooManyAttempts('pawfind-listing:' + user.id, 10, 60 * 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'You have submitted several listings recently. Please try again later.');
+  }
+  const body = await readBody(req);
+  const result = await pawFind.createListing(user, body);
+  sendJson(res, 201, result);
+});
+
+route('PATCH', '/api/pawfind/my-listings/:id', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to edit your listing.');
+  const body = await readBody(req);
+  const result = await pawFind.updateOwnerListing(user, params.id, body);
+  sendJson(res, 200, result);
+});
+
+route('PATCH', '/api/pawfind/my-listings/:id/status', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to update your listing.');
+  const body = await readBody(req);
+  const result = await pawFind.updateOwnerListingStatus(user, params.id, body.status);
+  sendJson(res, 200, result);
+});
+
+route('DELETE', '/api/pawfind/my-listings/:id', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to delete your listing.');
+  const result = await pawFind.deleteOwnerListing(user, params.id);
+  sendJson(res, 200, result);
+});
+
+route('POST', '/api/pawfind/listings/:id/enquiries', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to contact the foster home.');
+  if (tooManyAttempts('pawfind-enquiry:' + user.id, 10, 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'You have sent several enquiries recently. Please try again in a minute.');
+  }
+  const body = await readBody(req);
+  const result = await pawFind.submitEnquiry(user, params.id, body);
+  sendJson(res, 201, result);
+});
+
+route('GET', '/api/pawfind/inbox', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to view your Foster & Adopt inbox.');
+  const inbox = await pawFind.getInbox(user);
+  sendJson(res, 200, inbox);
+});
+
+route('PATCH', '/api/pawfind/enquiries/:id', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to update an enquiry.');
+  const body = await readBody(req);
+  const result = await pawFind.updateEnquiryStatus(user, params.id, body.status);
+  sendJson(res, 200, result);
+});
+
+route('GET', '/api/pawfind/admin/me', async (req, res) => {
+  const user = await getAuthedUser(req);
+  requirePawFindAdmin(user);
+  sendJson(res, 200, { isAdmin: true, email: user.email });
+});
+
+route('GET', '/api/pawfind/admin/listings', async (req, res, params, query) => {
+  const user = await getAuthedUser(req);
+  requirePawFindAdmin(user);
+  const requestedStatus = query.get('status') || 'pending';
+  if (requestedStatus !== 'all' && !PAWFIND_LISTING_STATUSES.includes(requestedStatus)) {
+    throw new ApiError(400, 'INVALID_STATUS', 'Choose a valid listing status.');
+  }
+  const listings = requestedStatus === 'all'
+    ? await all('SELECT * FROM pawfind_listings ORDER BY created_at DESC LIMIT 200')
+    : await all('SELECT * FROM pawfind_listings WHERE status = ? ORDER BY created_at DESC LIMIT 200', [requestedStatus]);
+  sendJson(res, 200, { listings });
+});
+
+route('PATCH', '/api/pawfind/admin/listings/:id', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  requirePawFindAdmin(user);
+  const body = await readBody(req);
+  const status = V.oneOf(body.status, PAWFIND_LISTING_STATUSES.filter((v) => v !== 'pending'), { field: 'status' });
+  const existing = await get('SELECT id FROM pawfind_listings WHERE id = ?', [params.id]);
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Adoption listing not found.');
+  await run(
+    "UPDATE pawfind_listings SET status = ?, reviewed_by = ?, reviewed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+    [status, user.id, params.id]
+  );
+  sendJson(res, 200, { ok: true, listing: await get('SELECT * FROM pawfind_listings WHERE id = ?', [params.id]) });
 });
 
 // ---- Health ----

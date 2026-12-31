@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script defer src="/analytics.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Cat Profile — Foster &amp; Adopt — I Love Meow</title>
+<meta name="description" content="Meet a rescued cat looking for a loving home on I Love Meow.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pawfind.css">
+<script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="bg-blobs" id="bg-blobs"></div>
+<div class="mobile-dock" id="mobile-dock"></div>
+<div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
+<main class="wrap page pf-page">
+  <a class="pf-back" href="/pawfind.html">← Back to Foster &amp; Adopt</a>
+  <div id="pf-detail">
+    <div class="card pf-empty">🐾 Loading cat profile…</div>
+  </div>
+</main>
+
+<script src="/app.js"></script>
+<script>
+  Meow.renderNav('pawfind');
+  const root = document.getElementById('pf-detail');
+  const listingId = new URLSearchParams(location.search).get('id');
+  const esc = (x) => Meow.escapeHtml(x || '');
+
+  function statusLabel(s) {
+    return {
+      available: 'Available for Adoption',
+      adoption_pending: 'Adoption Pending',
+      adopted: 'Adopted 🎉',
+      unavailable: 'No Longer Available',
+      pending: 'Pending Review',
+      rejected: 'Closed',
+    }[s] || s;
+  }
+
+  function enquiryLabel(s) {
+    return { pending: 'Pending', accepted: 'Accepted', declined: 'Declined', contacted: 'Contacted', closed: 'Closed' }[s] || s;
+  }
+
+  async function load() {
+    if (!listingId) {
+      root.innerHTML = '<div class="card pf-empty">No cat was selected. <a href="/pawfind.html">Browse Foster &amp; Adopt</a>.</div>';
+      return;
+    }
+    try {
+      const data = await Meow.api('/api/pawfind/listings/' + encodeURIComponent(listingId));
+      const c = data.listing;
+      const myEnq = data.my_enquiry;
+      const photos = Array.isArray(c.image_urls) ? c.image_urls : [];
+      const hero = photos[0] || '';
+      const isAvail = c.status === 'available';
+
+      document.title = `${c.cat_name} — Foster & Adopt — I Love Meow`;
+
+      let actionHtml = '';
+      if (c.is_owner) {
+        actionHtml = `
+          <div class="pf-detail-actions">
+            <a class="btn btn-primary" href="/pawfind-submit.html?edit=${encodeURIComponent(c.id)}">✏️ Edit Listing</a>
+            <a class="btn btn-ghost" href="/pawfind-inbox.html">💌 View Enquiries</a>
+            <button type="button" class="btn btn-danger" id="pf-delete-btn">🗑️ Delete</button>
+          </div>
+          <div class="pf-field" style="margin-top:10px;">
+            <label for="pf-owner-status">Availability status</label>
+            <select id="pf-owner-status" class="pf-status-select">
+              <option value="available" ${c.status === 'available' ? 'selected' : ''}>Available</option>
+              <option value="adoption_pending" ${c.status === 'adoption_pending' ? 'selected' : ''}>Adoption Pending</option>
+              <option value="adopted" ${c.status === 'adopted' ? 'selected' : ''}>Adopted</option>
+              <option value="unavailable" ${c.status === 'unavailable' ? 'selected' : ''}>Unavailable</option>
+            </select>
+          </div>`;
+      } else if (!isAvail) {
+        actionHtml = `
+          <div class="pf-unavailable-banner">
+            🐾 <b>${esc(statusLabel(c.status))}</b> — This cat is not currently accepting new adoption enquiries.
+          </div>
+          <div class="pf-detail-actions">
+            <a class="btn btn-primary" href="/pawfind.html">Browse Available Cats</a>
+          </div>`;
+      } else if (myEnq) {
+        actionHtml = `
+          <div class="pf-unavailable-banner">
+            💌 You already sent an adoption enquiry for ${esc(c.cat_name)}. Current status:
+            <span class="pf-badge pf-status-${esc(myEnq.status)}" style="margin-left:6px;">${esc(enquiryLabel(myEnq.status))}</span>
+          </div>
+          <div class="pf-detail-actions">
+            <a class="btn btn-primary" href="/pawfind-inbox.html">Open My Enquiries</a>
+            <a class="btn btn-ghost" href="/pawfind.html">Browse Other Cats</a>
+          </div>`;
+      } else {
+        actionHtml = `
+          <div class="pf-detail-actions">
+            <a class="btn btn-primary" href="/pawfind-enquire.html?id=${encodeURIComponent(c.id)}">💌 Enquire About Adoption</a>
+            <a class="btn btn-ghost" href="/pawfind.html">Browse Other Cats</a>
+          </div>`;
+      }
+
+      root.innerHTML = `
+        <section class="pf-detail-grid">
+          <div class="pf-gallery">
+            ${hero
+              ? `<img id="pf-hero-image" class="pf-hero-image" src="${esc(hero)}" alt="${esc(c.cat_name)}" data-lightbox="${esc(hero)}">`
+              : `<div class="pf-photo-placeholder" aria-hidden="true">🐈</div>`}
+            ${photos.length > 1
+              ? `<div class="pf-thumbs">${photos.map((u, i) => `
+                  <button type="button" class="${i === 0 ? 'active' : ''}" data-photo="${i}" aria-label="View photo ${i + 1}">
+                    <img src="${esc(u)}" alt="">
+                  </button>`).join('')}
+                </div>`
+              : ''}
+          </div>
+
+          <article class="pf-detail-copy">
+            <span class="pf-badge pf-status-${esc(c.status)}">${esc(statusLabel(c.status))}</span>
+            <h1 class="cute">${esc(c.cat_name)}</h1>
+            <p class="pf-meta">${esc(c.age)} · ${esc(c.gender)} · 📍 ${esc(c.locality)}</p>
+
+            <div class="pf-facts">
+              <div><small>Breed</small><b>${esc(c.breed || 'Mixed / Indie')}</b></div>
+              <div><small>Age</small><b>${esc(c.age)}</b></div>
+              <div><small>Gender</small><b>${esc(c.gender)}</b></div>
+              <div><small>Location</small><b>${esc(c.locality)}</b></div>
+              <div style="grid-column:1/-1;"><small>Foster Home / Rescuer</small><b>${esc(c.foster_name)}</b></div>
+            </div>
+
+            <h2>About ${esc(c.cat_name)}</h2>
+            <p class="pf-prose">${esc(c.description)}</p>
+
+            ${c.temperament ? `<h2>Temperament</h2><p class="pf-prose">${esc(c.temperament)}</p>` : ''}
+            ${c.health_info ? `<h2>Health &amp; Vaccination</h2><p class="pf-prose">${esc(c.health_info)}</p>` : ''}
+            ${c.adoption_requirements ? `<h2>Adoption Requirements</h2><p class="pf-prose">${esc(c.adoption_requirements)}</p>` : ''}
+
+            ${actionHtml}
+
+            <p class="pf-note">Private contact details are shared only after enquiry through your Foster &amp; Adopt inbox. Meet safely and complete your own checks before adopting.</p>
+          </article>
+        </section>`;
+
+      root.querySelectorAll('[data-photo]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const nextUrl = photos[Number(b.dataset.photo)];
+          const img = root.querySelector('#pf-hero-image');
+          if (img && nextUrl) {
+            img.src = nextUrl;
+            img.dataset.lightbox = nextUrl;
+          }
+          root.querySelectorAll('[data-photo]').forEach((x) => x.classList.toggle('active', x === b));
+        });
+      });
+
+      const statusSel = document.getElementById('pf-owner-status');
+      if (statusSel) {
+        statusSel.addEventListener('change', async () => {
+          statusSel.disabled = true;
+          try {
+            await Meow.api('/api/pawfind/my-listings/' + encodeURIComponent(c.id) + '/status', {
+              method: 'PATCH',
+              body: { status: statusSel.value },
+            });
+            Meow.toast('Listing availability updated 🐾');
+            await load();
+          } catch (err) {
+            Meow.toast(err.message);
+            statusSel.disabled = false;
+          }
+        });
+      }
+
+      const delBtn = document.getElementById('pf-delete-btn');
+      if (delBtn) {
+        delBtn.addEventListener('click', async () => {
+          if (!confirm(`Delete ${c.cat_name}'s adoption listing? This cannot be undone.`)) return;
+          delBtn.disabled = true;
+          try {
+            await Meow.api('/api/pawfind/my-listings/' + encodeURIComponent(c.id), { method: 'DELETE' });
+            Meow.toast('Listing deleted');
+            window.location.href = '/pawfind.html';
+          } catch (err) {
+            Meow.toast(err.message);
+            delBtn.disabled = false;
+          }
+        });
+      }
+    } catch (e) {
+      root.innerHTML = `<div class="card pf-empty">This cat listing is not available.<br><span class="pf-note">${esc(e.message)}</span><div style="margin-top:14px;"><a class="btn btn-primary" href="/pawfind.html">Return to Foster &amp; Adopt</a></div></div>`;
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>

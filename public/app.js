@@ -189,6 +189,7 @@ const Meow = {
           ${loggedIn ? `
             <a href="/feed.html" class="${activePage === 'feed' ? 'active' : ''}">Feed</a>
             <a href="/explore.html" class="${activePage === 'explore' ? 'active' : ''}">Explore</a>
+            <a href="/pawfind.html" class="${activePage === 'pawfind' ? 'active' : ''}">Foster &amp; Adopt</a>
             <a href="/breeds.html" class="${activePage === 'breeds' ? 'active' : ''}">Breeds</a>
             <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}">Games</a>
             <a href="/virtual-cat.html" class="${activePage === 'virtual-cat' ? 'active' : ''}">Virtual Cat</a>
@@ -201,6 +202,7 @@ const Meow = {
             </div>
             <a href="/profile.html" class="nav-avatar" title="Your profile">${avatar}</a>
           ` : `
+            <a href="/pawfind.html" class="${activePage === 'pawfind' ? 'active' : ''}">Foster &amp; Adopt</a>
             <a href="/login.html" class="${activePage === 'login' ? 'active' : ''}">Log in</a>
             <a href="/register.html" class="nav-cta ${activePage === 'register' ? 'active' : ''}">Join the Clowder</a>
             <div class="app-nav-mobile-actions">
@@ -238,6 +240,10 @@ const Meow = {
           <span class="dock-icon" aria-hidden="true">🧭</span>
           <span class="dock-label">Explore</span>
         </a>
+        <a href="/pawfind.html" class="${activePage === 'pawfind' ? 'active' : ''}" aria-label="Foster and Adopt">
+          <span class="dock-icon" aria-hidden="true">🏡</span>
+          <span class="dock-label">Adopt</span>
+        </a>
         <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}" aria-label="Arcade">
           <span class="dock-icon" aria-hidden="true">🎮</span>
           <span class="dock-label">Arcade</span>
@@ -254,6 +260,10 @@ const Meow = {
         <a href="/" class="${activePage === 'home' ? 'active' : ''}" aria-label="Home">
           <span class="dock-icon" aria-hidden="true">🏠</span>
           <span class="dock-label">Home</span>
+        </a>
+        <a href="/pawfind.html" class="${activePage === 'pawfind' ? 'active' : ''}" aria-label="Foster and Adopt">
+          <span class="dock-icon" aria-hidden="true">🏡</span>
+          <span class="dock-label">Adopt</span>
         </a>
         <a href="/login.html" class="${activePage === 'login' ? 'active' : ''}" aria-label="Log in">
           <span class="dock-icon" aria-hidden="true">🔑</span>
@@ -516,6 +526,14 @@ const Meow = {
           });
           return;
         }
+        if (path.startsWith('/pawfind-')) {
+          if (canGoBack && window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.href = '/pawfind.html';
+          }
+          return;
+        }
         if (path === '/user.html' || path === '/breeds.html' || path === '/register.html') {
           if (canGoBack && window.history.length > 1) {
             window.history.back();
@@ -526,7 +544,7 @@ const Meow = {
         }
 
         // 3. Secondary bottom-bar tabs return to Feed first (standard Android tab UX).
-        const secondaryTabs = ['/explore.html', '/games.html', '/virtual-cat.html', '/profile.html'];
+        const secondaryTabs = ['/explore.html', '/pawfind.html', '/games.html', '/virtual-cat.html', '/profile.html'];
         if (secondaryTabs.includes(path)) {
           window.location.href = '/feed.html';
           return;

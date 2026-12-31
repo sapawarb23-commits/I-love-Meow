@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script defer src="/analytics.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>List a Cat — Foster &amp; Adopt — I Love Meow</title>
+<meta name="robots" content="noindex,follow">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pawfind.css">
+<script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="bg-blobs" id="bg-blobs"></div>
+<div class="mobile-dock" id="mobile-dock"></div>
+<div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
+<main class="wrap page pf-page">
+  <form id="pf-form" class="pf-form">
+    <a class="pf-back" href="/pawfind.html">← Back to Foster &amp; Adopt</a>
+    <h1 class="cute" id="pf-form-title" style="font-size:30px; margin:4px 0 6px;">List a Cat for Adoption 🐾</h1>
+    <p class="pf-note" id="pf-form-sub">Share clear details and photos to help a foster cat find a loving home.</p>
+
+    <section class="pf-panel">
+      <h2>About the Cat</h2>
+      <div class="pf-form-grid">
+        <div class="pf-field">
+          <label for="cat_name">Cat's name *</label>
+          <input id="cat_name" required maxlength="50" placeholder="e.g. Ginger">
+        </div>
+        <div class="pf-field">
+          <label for="age">Age *</label>
+          <input id="age" required maxlength="50" placeholder="e.g. 4 months or 2 years">
+        </div>
+        <div class="pf-field">
+          <label for="gender">Gender *</label>
+          <select id="gender">
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+            <option value="unknown">Not sure</option>
+          </select>
+        </div>
+        <div class="pf-field">
+          <label for="breed">Breed</label>
+          <input id="breed" maxlength="50" placeholder="e.g. Indian Domestic / Tabby">
+        </div>
+        <div class="pf-field pf-full">
+          <label for="locality">Location / Locality *</label>
+          <input id="locality" required maxlength="80" placeholder="e.g. Andheri West, Mumbai">
+        </div>
+        <div class="pf-field pf-full">
+          <label for="description">Story &amp; description *</label>
+          <textarea id="description" required maxlength="1500" placeholder="Tell adopters about this cat's story, daily routine, and favourite things."></textarea>
+        </div>
+        <div class="pf-field pf-full">
+          <label for="temperament">Temperament</label>
+          <input id="temperament" maxlength="500" placeholder="e.g. Gentle, playful, good with other cats">
+        </div>
+        <div class="pf-field pf-full">
+          <label for="health_info">Health &amp; vaccination details</label>
+          <textarea id="health_info" maxlength="1000" placeholder="Dewormed, vaccinated, neutered/spayed, or mention if unknown."></textarea>
+        </div>
+        <div class="pf-field pf-full">
+          <label for="adoption_requirements">Adoption requirements</label>
+          <textarea id="adoption_requirements" maxlength="1000" placeholder="e.g. Netted windows, indoor-only home, follow-up updates"></textarea>
+        </div>
+        <div class="pf-field pf-full" id="pf-status-field" style="display:none;">
+          <label for="status">Availability status</label>
+          <select id="status">
+            <option value="available">Available</option>
+            <option value="adoption_pending">Adoption Pending</option>
+            <option value="adopted">Adopted</option>
+            <option value="unavailable">Unavailable</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="pf-panel">
+      <h2>Cat Photos (up to 5)</h2>
+      <p class="pf-note" style="margin-bottom:10px;">Upload clear photos via Cloudinary. Tap any photo slot below to choose from your gallery.</p>
+      <div id="pf-existing-photos" class="pf-existing-photos"></div>
+      <div id="pf-uploaders" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;"></div>
+    </section>
+
+    <section class="pf-panel">
+      <h2>Foster Home / Rescuer Details</h2>
+      <div class="pf-form-grid">
+        <div class="pf-field">
+          <label for="submitter_type">I am a *</label>
+          <select id="submitter_type">
+            <option value="foster_home">Foster home</option>
+            <option value="rescue_organisation">Rescue organisation</option>
+            <option value="individual_rescuer">Individual rescuer</option>
+          </select>
+        </div>
+        <div class="pf-field">
+          <label for="foster_name">Foster / rescue name *</label>
+          <input id="foster_name" required maxlength="100" placeholder="e.g. Paws of Bandra">
+        </div>
+        <div class="pf-field">
+          <label for="contact_name">Contact person *</label>
+          <input id="contact_name" required maxlength="100">
+        </div>
+        <div class="pf-field">
+          <label for="contact_email">Contact email *</label>
+          <input id="contact_email" type="email" required maxlength="254">
+        </div>
+        <div class="pf-field pf-full">
+          <label for="contact_phone">Phone / WhatsApp (optional)</label>
+          <input id="contact_phone" type="tel" maxlength="30" placeholder="Kept private — never shown publicly">
+        </div>
+      </div>
+      <p class="pf-note">Your email and phone number are never shown publicly on the listing.</p>
+    </section>
+
+    <div id="pf-error" role="alert"></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+      <button id="pf-submit" type="submit" class="btn btn-primary" style="flex:1;">Publish Adoption Listing 🐾</button>
+      <button id="pf-delete-edit" type="button" class="btn btn-danger" style="display:none;">🗑️ Delete Listing</button>
+    </div>
+  </form>
+</main>
+
+<script src="/app.js"></script>
+<script>
+  if (!Meow.requireAuth()) throw new Error('redirecting');
+  Meow.renderNav('pawfind');
+
+  const editId = new URLSearchParams(location.search).get('edit');
+  const existingPhotos = [];
+  const uploadedPhotos = [null, null, null, null, null];
+  const esc = (x) => Meow.escapeHtml(x || '');
+
+  document.getElementById('contact_name').value = Meow.user?.username || '';
+  document.getElementById('contact_email').value = Meow.user?.email || '';
+  document.getElementById('foster_name').value = Meow.user?.username || '';
+
+  function renderExistingPhotos() {
+    const wrap = document.getElementById('pf-existing-photos');
+    if (!existingPhotos.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = existingPhotos.map((u, idx) => `
+      <div class="pf-existing-photo">
+        <img src="${esc(u)}" alt="Uploaded cat photo ${idx + 1}">
+        <button type="button" data-remove-idx="${idx}" aria-label="Remove photo">✕</button>
+      </div>
+    `).join('');
+    wrap.querySelectorAll('[data-remove-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        existingPhotos.splice(Number(btn.dataset.removeIdx), 1);
+        renderExistingPhotos();
+      });
+    });
+  }
+
+  function buildUploaders(slots = 3) {
+    const box = document.getElementById('pf-uploaders');
+    box.innerHTML = '';
+    for (let n = 0; n < slots; n++) {
+      const el = document.createElement('div');
+      el.innerHTML = Meow.uploaderHtml({ label: `Add photo ${n + 1}`, id: `pf-uploader-${n + 1}` });
+      box.appendChild(el);
+      Meow.initUploader(el, {
+        type: 'post',
+        onUploaded: (url) => { uploadedPhotos[n] = url; },
+        onCleared: () => { uploadedPhotos[n] = null; },
+      });
+    }
+  }
+  buildUploaders(3);
+
+  async function initEditMode() {
+    if (!editId) return;
+    document.getElementById('pf-form-title').textContent = 'Edit Adoption Listing ✏️';
+    document.getElementById('pf-form-sub').textContent = 'Update your cat’s profile, photos, or availability.';
+    document.getElementById('pf-submit').textContent = 'Save Changes';
+    document.getElementById('pf-status-field').style.display = 'flex';
+    document.getElementById('pf-delete-edit').style.display = 'inline-flex';
+
+    try {
+      const data = await Meow.api('/api/pawfind/listings/' + encodeURIComponent(editId));
+      const c = data.listing;
+      if (!c.is_owner) {
+        document.getElementById('pf-form').innerHTML = '<div class="pf-panel"><div class="error-msg">Only the listing owner can edit this listing.</div><a class="btn btn-primary" href="/pawfind.html">Back to Foster &amp; Adopt</a></div>';
+        return;
+      }
+      ['cat_name', 'age', 'gender', 'breed', 'locality', 'description', 'temperament', 'health_info', 'adoption_requirements', 'submitter_type', 'foster_name', 'contact_name', 'contact_email', 'contact_phone', 'status'].forEach((field) => {
+        const el = document.getElementById(field);
+        if (el && c[field] !== undefined && c[field] !== null) el.value = c[field];
+      });
+      existingPhotos.splice(0, existingPhotos.length, ...(Array.isArray(c.image_urls) ? c.image_urls : []));
+      renderExistingPhotos();
+    } catch (err) {
+      document.getElementById('pf-error').innerHTML = `<div class="error-msg">${esc(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById('pf-delete-edit').addEventListener('click', async () => {
+    if (!editId || !confirm('Delete this adoption listing permanently?')) return;
+    try {
+      await Meow.api('/api/pawfind/my-listings/' + encodeURIComponent(editId), { method: 'DELETE' });
+      Meow.toast('Listing deleted');
+      window.location.href = '/pawfind-inbox.html';
+    } catch (err) {
+      document.getElementById('pf-error').innerHTML = `<div class="error-msg">${esc(err.message)}</div>`;
+    }
+  });
+
+  document.getElementById('pf-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('pf-submit');
+    const errBox = document.getElementById('pf-error');
+    btn.disabled = true;
+    btn.textContent = editId ? 'Saving…' : 'Publishing…';
+    errBox.innerHTML = '';
+
+    const v = (id) => document.getElementById(id).value.trim();
+    const allPhotos = [...existingPhotos, ...uploadedPhotos.filter(Boolean)].slice(0, 5);
+    const payload = {
+      submitter_type: v('submitter_type'),
+      cat_name: v('cat_name'),
+      age: v('age'),
+      gender: v('gender'),
+      breed: v('breed'),
+      locality: v('locality'),
+      description: v('description'),
+      temperament: v('temperament'),
+      health_info: v('health_info'),
+      adoption_requirements: v('adoption_requirements'),
+      foster_name: v('foster_name'),
+      contact_name: v('contact_name'),
+      contact_email: v('contact_email'),
+      contact_phone: v('contact_phone'),
+      image_urls: allPhotos,
+    };
+    if (editId) payload.status = v('status');
+
+    try {
+      if (editId) {
+        await Meow.api('/api/pawfind/my-listings/' + encodeURIComponent(editId), { method: 'PATCH', body: payload });
+        Meow.toast('Listing updated! 🐾');
+        window.location.href = '/pawfind-detail.html?id=' + encodeURIComponent(editId);
+      } else {
+        const res = await Meow.api('/api/pawfind/listings', { method: 'POST', body: payload });
+        Meow.toast(res.message || 'Listing published!');
+        window.location.href = '/pawfind-detail.html?id=' + encodeURIComponent(res.id);
+      }
+    } catch (err) {
+      errBox.innerHTML = `<div class="error-msg">${esc(err.message || 'Could not save listing.')}</div>`;
+      btn.disabled = false;
+      btn.textContent = editId ? 'Save Changes' : 'Publish Adoption Listing 🐾';
+    }
+  });
+
+  initEditMode();
+</script>
+</body>
+</html>

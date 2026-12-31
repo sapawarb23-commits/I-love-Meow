@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script defer src="/analytics.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Foster &amp; Adopt — I Love Meow</title>
+<meta name="description" content="Browse cats looking for loving homes, post foster listings, and send adoption enquiries on I Love Meow.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/pawfind.css">
+<script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
+</head>
+<body>
+<div class="bg-blobs" id="bg-blobs"></div>
+<div class="mobile-dock" id="mobile-dock"></div>
+<div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
+<main class="wrap page pf-page">
+  <section class="pf-hero">
+    <span class="pf-eyebrow">🐾 FOSTER &amp; ADOPT · PAWFIND</span>
+    <h1>Find your forever purr.</h1>
+    <p>Meet rescued cats and kittens from foster homes and rescuers across Mumbai and beyond. Browse profiles, enquire directly, or list a foster cat looking for a loving home.</p>
+    <div class="pf-hero-actions">
+      <a class="btn btn-primary" href="/pawfind-submit.html">＋ List a Cat</a>
+      <a class="btn btn-ghost" href="/pawfind-inbox.html">💌 My Listings &amp; Enquiries</a>
+      <a id="pf-admin" class="btn btn-ghost" href="/pawfind-admin.html" style="display:none;">🛡️ Moderation</a>
+    </div>
+  </section>
+
+  <div class="pf-sync-notice" id="pf-sync-notice" hidden role="status">
+    <span>ℹ️</span>
+    <div><b>Foster &amp; Adopt backend update needed:</b> This build is currently connected to a server that has not deployed the Foster &amp; Adopt endpoints yet. Listings and enquiries will load automatically once deployed.</div>
+  </div>
+
+  <div class="pf-filters" aria-label="Filter adoption listings">
+    <input id="pf-search" type="search" placeholder="Search name, breed, locality, or story…">
+    <select id="pf-area" aria-label="Filter by location">
+      <option value="">All locations</option>
+    </select>
+    <select id="pf-breed" aria-label="Filter by breed">
+      <option value="">All breeds</option>
+    </select>
+    <select id="pf-age" aria-label="Filter by age">
+      <option value="">All ages</option>
+      <option value="kitten">Kitten (months / under 1 yr)</option>
+      <option value="adult">Young / Adult (1–6 yrs)</option>
+      <option value="senior">Senior (7+ yrs)</option>
+    </select>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+    <h2 class="cute" style="font-size:22px;">Cats Looking for Homes</h2>
+    <div class="sort-tabs" id="pf-status-tabs">
+      <button type="button" data-status="all" class="active">All</button>
+      <button type="button" data-status="available">Available</button>
+      <button type="button" data-status="closed">Adopted / Unavailable</button>
+    </div>
+  </div>
+
+  <div id="pf-list" class="pf-grid">
+    <div class="card pf-empty">🐾 Finding cats who need a home…</div>
+  </div>
+
+  <p class="pf-note" style="margin-top:22px;">
+    Please meet cats safely and complete your own adoption checks. I Love Meow connects foster homes and adopters, and never exposes private contact information publicly.
+  </p>
+</main>
+
+<script src="/app.js"></script>
+<script>
+  Meow.renderNav('pawfind');
+  const root = document.getElementById('pf-list');
+  let cats = [];
+  let statusFilter = 'all';
+
+  const esc = (x) => Meow.escapeHtml(x || '');
+
+  function statusLabel(s) {
+    return {
+      available: 'Available',
+      adoption_pending: 'Adoption Pending',
+      adopted: 'Adopted',
+      unavailable: 'Unavailable',
+      pending: 'In Review',
+      rejected: 'Closed',
+    }[s] || s;
+  }
+
+  function ageMatches(ageText, bucket) {
+    if (!bucket) return true;
+    const t = String(ageText || '').toLowerCase();
+    const isMonth = /month|mo\b|week|wk|kitten/.test(t);
+    const numMatch = t.match(/\d+(\.\d+)?/);
+    const num = numMatch ? parseFloat(numMatch[0]) : null;
+    if (bucket === 'kitten') return isMonth || (num !== null && num < 1);
+    if (bucket === 'senior') return !isMonth && ((num !== null && num >= 7) || /senior|old/.test(t));
+    // adult: 1-6 yrs or adult
+    if (isMonth) return false;
+    if (num !== null) return num >= 1 && num < 7;
+    return /adult|young/.test(t);
+  }
+
+  function populateDynamicFilters() {
+    const areaSel = document.getElementById('pf-area');
+    const breedSel = document.getElementById('pf-breed');
+    const defaultAreas = ['Andheri', 'Bandra', 'Borivali', 'Chembur', 'Dadar', 'Ghatkopar', 'Goregaon', 'Malad', 'Mulund', 'Navi Mumbai', 'Powai', 'Thane'];
+    const areaSet = new Set(defaultAreas);
+    const breedSet = new Set();
+    cats.forEach((c) => {
+      if (c.locality) areaSet.add(c.locality);
+      if (c.breed) breedSet.add(c.breed);
+    });
+    const prevArea = areaSel.value;
+    const prevBreed = breedSel.value;
+    areaSel.innerHTML = '<option value="">All locations</option>' +
+      [...areaSet].sort((a, b) => a.localeCompare(b)).map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+    breedSel.innerHTML = '<option value="">All breeds</option>' +
+      [...breedSet].sort((a, b) => a.localeCompare(b)).map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+    areaSel.value = prevArea;
+    breedSel.value = prevBreed;
+  }
+
+  function render() {
+    const q = document.getElementById('pf-search').value.trim().toLowerCase();
+    const area = document.getElementById('pf-area').value.toLowerCase();
+    const breed = document.getElementById('pf-breed').value.toLowerCase();
+    const age = document.getElementById('pf-age').value;
+
+    const rows = cats.filter((x) => {
+      if (statusFilter === 'available' && x.status !== 'available') return false;
+      if (statusFilter === 'closed' && x.status === 'available') return false;
+      if (area && !String(x.locality || '').toLowerCase().includes(area)) return false;
+      if (breed && !String(x.breed || '').toLowerCase().includes(breed)) return false;
+      if (!ageMatches(x.age, age)) return false;
+      if (q) {
+        const hay = [x.cat_name, x.breed, x.locality, x.age, x.description, x.temperament, x.foster_name].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!rows.length) {
+      root.innerHTML = `
+        <div class="card pf-empty">
+          <div style="font-size:40px; margin-bottom:10px;">🐱</div>
+          <h3 class="cute" style="font-size:20px; margin-bottom:6px;">No matching cats right now</h3>
+          <p class="pf-note" style="margin-bottom:14px;">Try clearing a filter, or post a cat who needs a loving foster or forever home.</p>
+          <a class="btn btn-primary" href="/pawfind-submit.html">＋ List a Cat</a>
+        </div>`;
+      return;
+    }
+
+    root.innerHTML = rows.map((x) => {
+      const photos = Array.isArray(x.image_urls) ? x.image_urls : [];
+      const isAvail = x.status === 'available';
+      const detailUrl = '/pawfind-detail.html?id=' + encodeURIComponent(x.id);
+      const imgHtml = photos[0]
+        ? `<img src="${esc(photos[0])}" alt="${esc(x.cat_name)}" loading="lazy">`
+        : `<div class="pf-card-placeholder" aria-hidden="true">🐈</div>`;
+
+      return `
+        <article class="pf-card ${isAvail ? '' : 'is-unavailable'}">
+          <a class="pf-card-media" href="${detailUrl}">
+            ${imgHtml}
+            <span class="pf-badge pf-status-${esc(x.status)} pf-card-status-pin">${esc(statusLabel(x.status))}</span>
+          </a>
+          <div class="pf-body">
+            <div class="pf-body-head">
+              <h3><a class="pf-card-title" href="${detailUrl}">${esc(x.cat_name)}</a></h3>
+            </div>
+            <div class="pf-meta">
+              ${esc(x.age)} · ${esc(x.gender)}${x.breed ? ' · ' + esc(x.breed) : ''} · 📍 ${esc(x.locality)}
+            </div>
+            <p class="pf-desc">${esc(x.description)}</p>
+            <div class="pf-meta" style="margin:0 0 8px;">Listed by ${esc(x.foster_name)}</div>
+            <div class="pf-card-footer">
+              <a class="btn btn-ghost" href="${detailUrl}">View Profile</a>
+              ${isAvail
+                ? `<a class="btn btn-primary" href="/pawfind-enquire.html?id=${encodeURIComponent(x.id)}">Enquire 💌</a>`
+                : `<span class="btn btn-ghost" style="opacity:.6; cursor:default;">${esc(statusLabel(x.status))}</span>`}
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  async function load() {
+    try {
+      const data = await Meow.api('/api/pawfind/listings');
+      cats = data.listings || [];
+      document.getElementById('pf-sync-notice').hidden = true;
+      populateDynamicFilters();
+      render();
+    } catch (e) {
+      document.getElementById('pf-sync-notice').hidden = false;
+      root.innerHTML = `<div class="card pf-empty">🐾 Could not load Foster &amp; Adopt listings right now.<br><span class="pf-note">${esc(e.message)}</span></div>`;
+    }
+  }
+
+  ['pf-search', 'pf-area', 'pf-breed', 'pf-age'].forEach((id) => {
+    document.getElementById(id).addEventListener(id === 'pf-search' ? 'input' : 'change', render);
+  });
+
+  document.querySelectorAll('#pf-status-tabs button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#pf-status-tabs button').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      statusFilter = btn.dataset.status;
+      render();
+    });
+  });
+
+  if (Meow.token) {
+    Meow.api('/api/pawfind/admin/me')
+      .then(() => { document.getElementById('pf-admin').style.display = 'inline-flex'; })
+      .catch(() => {});
+  }
+
+  load();
+</script>
+</body>
+</html>
