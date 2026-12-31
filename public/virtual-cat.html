@@ -3,10 +3,13 @@
 <head>
 <script defer src="/analytics.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Virtual Cat — I Love Meow</title>
-<meta name="description" content="Adopt your own pixel-art virtual cat. Feed, play, pet and explore together on I Love Meow.">
+<meta name="description" content="Adopt and collect pixel-art virtual cats. Feed, play, complete daily quests, unlock achievements, and build your bonding streak on I Love Meow.">
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Poppins:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/virtual-cat.css">
 <script>(function(){var t=localStorage.getItem("ilm_theme")||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);})();</script>
@@ -15,159 +18,338 @@
 <div class="bg-blobs" id="bg-blobs"></div>
 <div class="mobile-dock" id="mobile-dock"></div>
 <div class="nav-shell"><nav class="app-nav" id="app-nav"></nav></div>
+
 <main class="wrap virtual-page">
   <header class="virtual-heading">
-    <p class="virtual-kicker">✦ YOUR LITTLE COMPANION ✦</p>
+    <p class="virtual-kicker">✦ YOUR LITTLE COMPANIONS ✦</p>
     <h1 class="cute">Virtual Cat</h1>
-    <p>Adopt a tiny friend. Make memories, one pixel at a time.</p>
+    <p>Care for Mochi, collect new companions with Fish Coins, and grow your daily bond.</p>
   </header>
-  <section class="virtual-layout">
-    <div class="room-card card">
-      <div class="room-topline"><span>🏡 MY CAT'S ROOM</span><span id="mood-label">MOOD: CURIOUS</span></div>
-      <div class="pixel-room" id="pixel-room" aria-label="Your virtual cat's room. Tap a spot to move your cat.">
-        <div class="weather-layer" id="weather-layer" aria-hidden="true"></div>
-        <div class="room-window"><span>✦</span><span>☁</span><span>✦</span></div>
-        <div class="room-shelf"><i></i><i></i><i></i></div>
-        <div class="room-plant">🌱</div>
-        <button class="room-object scratching-post" data-interact="scratch" type="button" aria-label="Scratching post">🐾<span></span></button>
-        <button class="room-object fish-tank" data-interact="fish" type="button" aria-label="Fish tank">🐠<span>〰</span></button>
-        <button class="room-object window-butterfly" data-interact="butterfly" type="button" aria-label="Butterfly at the window">🦋</button>
-        <button class="room-object yarn-toy" data-interact="yarn" type="button" aria-label="Yarn ball">🧶</button>
-        <button class="room-object water-fountain" data-interact="water" type="button" aria-label="Water fountain">💧<span>◡</span></button>
-        <div class="room-rug"></div>
-        <div class="cat-bed" aria-label="Mochi’s little bed"><span>♡</span></div>
-        <div class="room-bowl">◡</div>
-        <div class="toy-ball">●</div>
-        <div class="pixel-pet" id="pixel-pet" role="button" tabindex="0" aria-label="Your cat. Tap to pet.">
-          <div class="pixel-accessory" id="pixel-accessory"></div>
-          <svg class="cat-sprite" id="cat-sprite" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"></svg>
-          <span class="pet-shadow"></span>
-          <span class="pet-heart" id="pet-heart">♥</span>
-          <span class="pixel-speech" id="pixel-speech" role="status" aria-live="polite"></span>
-          <span class="cat-reaction" id="cat-reaction" aria-hidden="true"></span>
-        </div>
-        <div class="room-hint" id="room-hint">Tap anywhere in the room to call your cat 🐾</div>
-      </div>
-      <div class="room-footer"><span>🐾 <b id="cat-level">Level 1</b></span><span id="action-message" aria-live="polite">Your new friend is waiting!</span></div>
-      <div class="cozy-room-controls">
-        <div class="cozy-weather-control">
-          <button type="button" class="sound-toggle" id="weather-enable-btn">🌦️ Check local weather</button>
-          <span id="weather-status" aria-live="polite">Weather is optional — Mochi won't access your location unless you ask.</span>
-        </div>
-        <div class="cozy-time-status" id="cozy-time-status">☀️ A lovely new day</div>
-      </div>
-      <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="true">🔊 Sound on</button>
-    </div>
-    <aside class="pet-panel">
-      <section class="card pet-profile">
-        <div class="panel-label">YOUR COMPANION</div>
-        <label for="cat-name">Cat's name</label>
-        <input id="cat-name" maxlength="18" placeholder="Give your cat a name">
-        <div class="choice-label">Choose your free cat</div>
-        <div class="cat-choices">
-          <button class="cat-choice selected" data-cat="black" type="button"><span class="choice-swatch black-swatch">🐈‍⬛</span><span>Black cat</span><small>FREE</small></button>
-          <button class="cat-choice" data-cat="white" type="button"><span class="choice-swatch white-swatch">🐈</span><span>White cat</span><small>FREE</small></button>
-        </div>
-      </section>
-      <section class="card needs-card">
-        <div class="panel-label">CAT CARE</div>
-        <div class="need-row"><span>🍗 Hunger</span><b id="hunger-value">80%</b></div><div class="need-track"><i id="hunger-bar" style="width:80%"></i></div>
-        <div class="need-row"><span>💗 Happiness</span><b id="happy-value">80%</b></div><div class="need-track"><i id="happy-bar" style="width:80%"></i></div>
-        <div class="need-row"><span>⚡ Energy</span><b id="energy-value">80%</b></div><div class="need-track"><i id="energy-bar" style="width:80%"></i></div>
-        <div class="care-actions">
-          <button type="button" data-action="feed">🐟 Feed</button>
-          <button type="button" data-action="play">🧶 Play</button>
-          <button type="button" data-action="pet">♡ Pet</button>
-          <button type="button" data-action="sleep">🌙 Sleep</button>
-        </div>
-      </section>
-      <section class="card closet-card">
-        <div class="panel-label">TINY CLOSET</div>
-        <div class="accessory-row">
-          <button type="button" class="accessory-choice selected" data-accessory="none">No hat</button>
-          <button type="button" class="accessory-choice" data-accessory="cap">🧢 Cap</button>
-          <button type="button" class="accessory-choice" data-accessory="bow">🎀 Bow</button>
-        </div>
-        <p class="closet-note">More pixel outfits and cat breeds are coming soon!</p>
-      </section>
-    </aside>
-  </section>
-  
 
-  <section class="mochi-play-lab">
-    <div class="mochi-section-heading"><span>🎀 MOCHI'S LITTLE WORLD</span><small>tiny moments, big memories</small></div>
-    <div class="mochi-feature-grid">
-      <article class="card mochi-feature-card">
-        <div class="panel-label">🎮 PLAY TOGETHER</div>
-        <p class="mochi-feature-copy">Mochi has a few games up her tiny paws.</p>
-        <div class="mochi-button-grid">
-          <button type="button" id="hide-seek-btn">🙈 Hide & seek</button>
-          <button type="button" id="butterfly-game-btn">🦋 Catch the butterfly</button>
-          <button type="button" id="photo-mode-btn">📸 Photo mode</button>
-        </div>
-        <p class="mochi-feature-status" id="game-status" aria-live="polite">Pick a game. Mochi is ready!</p>
-      </article>
-      <article class="card mochi-feature-card">
-        <div class="panel-label">🍓 TREAT TIME</div>
-        <p class="mochi-feature-copy">Discover which little snack Mochi loves most.</p>
-        <div class="mochi-button-grid">
-          <button type="button" data-treat="fish">🐟 Fish bite</button>
-          <button type="button" data-treat="berry">🍓 Berry nibble</button>
-          <button type="button" data-treat="cookie">🍪 Paw cookie</button>
-        </div>
-        <p class="mochi-feature-status" id="treat-status" aria-live="polite">Her favourite treat will be remembered!</p>
-      </article>
-      <article class="card mochi-feature-card">
-        <div class="panel-label">✨ TRICK TRAINING</div>
-        <p class="mochi-feature-copy">Teach Mochi a new trick. Practice makes purr-fect!</p>
-        <div class="mochi-button-grid">
-          <button type="button" data-trick="wave">👋 Wave</button>
-          <button type="button" data-trick="dance">💃 Dance</button>
-          <button type="button" data-trick="sit">🐾 Sit</button>
-          <button type="button" data-trick="highfive">🖐️ High-five</button>
-        </div>
-        <p class="mochi-feature-status" id="trick-status">Tricks learned: <b id="tricks-learned">0</b> / 4</p>
-      </article>
-      <article class="card mochi-feature-card mochi-memory-card">
-        <div class="panel-label">📖 MOCHI REMEMBERS</div>
-        <div class="mochi-memory-stats">
-          <div><b id="favorite-activity">Not yet decided</b><small>Favourite activity</small></div>
-          <div><b id="last-play-session">This is the first hello!</b><small>Previous play session</small></div>
-          <div><b id="favorite-treat">Still discovering</b><small>Favourite treat</small></div>
-        </div>
-        <div class="mochi-diary-title">Little diary <span>💗</span></div>
-        <ul id="mochi-diary" class="mochi-diary"><li>Mochi is waiting to make her first memory!</li></ul>
-      </article>
-      <article class="card mochi-feature-card study-buddy-card">
-        <div class="panel-label">📚 STUDY BUDDY MODE</div>
-        <p class="mochi-feature-copy">Open your own cozy study room. Your student avatar and Mochi will keep you company while you focus.</p>
-        <div class="study-buddy-scene"><span class="study-moon">✦</span><span class="study-cat">🐈‍⬛</span><span class="study-book">📖</span><span class="study-pencil">✏️</span></div>
-        <a class="study-open-link" href="/study-buddy.html" target="_blank" rel="noopener noreferrer">☕ Open Study Room in a new tab ↗</a>
-        <p class="mochi-feature-status">25-minute focus sessions, 5-minute breaks and Mochi's encouragement. Your study totals stay with your existing cat save. 💗</p>
-      </article>
+  <!-- Compact Live Progression Strip -->
+  <section class="vc-summary-strip" aria-label="Virtual cat stats summary">
+    <div class="vc-pill vc-pill-coins">
+      <span class="vc-pill-icon" aria-hidden="true">🐟</span>
+      <div>
+        <b id="vc-balance-top">—</b>
+        <small>Fish Coins</small>
+      </div>
+    </div>
+    <div class="vc-pill">
+      <span class="vc-pill-icon" aria-hidden="true">🔥</span>
+      <div>
+        <b id="vc-streak-top">0 days</b>
+        <small>Streak</small>
+      </div>
+    </div>
+    <div class="vc-pill">
+      <span class="vc-pill-icon" aria-hidden="true">💗</span>
+      <div>
+        <b id="vc-bond-lvl-top">Bond Lv. 1</b>
+        <small id="vc-owned-top">1 cat owned</small>
+      </div>
     </div>
   </section>
 
-  <section class="card bond-card" aria-live="polite">
-    <div class="bond-topline"><span>🐾 PAWPRINT BOND</span><span id="bond-level">New Friend</span></div>
-    <p class="bond-greeting" id="bond-greeting">Mochi is excited to meet you! 💗</p>
-    <div class="bond-score-row"><strong id="bond-count">1 day together</strong><span id="bond-best">Best: 1 day</span></div>
-    <div class="bond-meter"><i id="bond-meter-fill" style="width:3%"></i></div>
-    <div class="bond-meta">
-      <span>🐾 Paw Saves left <b id="paw-saves-count">3 / 3</b></span>
-      <span>🐟 Fish Coins <b id="fish-coins-count">—</b></span>
+  <!-- Honest server-sync banner (only visible if connected to an older backend without new routes) -->
+  <div class="vc-sync-banner" id="vc-sync-banner" hidden role="status">
+    <span>ℹ️</span>
+    <div>
+      <b>Preview mode for new Shop &amp; Quests:</b> Your existing Mochi care and Pawprint Bond are live. Server-validated Pet Shop purchases, Daily Quests, Achievements, and Streak rewards will activate once this branch's backend is deployed.
     </div>
-    <div class="bond-recovery" id="bond-recovery-actions" hidden>
-      <p>Mochi is waiting. Restore your bond for <b>100 Fish Coins</b>, or begin a new pawprint journey. Your cat and all permanent progress stay safe.</p>
-      <div class="bond-buttons">
-        <button type="button" class="bond-restore" id="bond-restore-btn">💗 Restore for 100 coins</button>
-        <button type="button" class="bond-restart" id="bond-restart-btn">Start fresh</button>
+  </div>
+
+  <!-- Mobile-First Section Tabs -->
+  <nav class="vc-tabs" id="vc-tabs" role="tablist" aria-label="Virtual cat sections">
+    <button type="button" class="vc-tab active" role="tab" aria-selected="true" data-tab="room">
+      <span>🏡</span> Room
+    </button>
+    <button type="button" class="vc-tab" role="tab" aria-selected="false" data-tab="shop">
+      <span>🛍️</span> Pet Shop
+    </button>
+    <button type="button" class="vc-tab" role="tab" aria-selected="false" data-tab="quests">
+      <span>📋</span> Quests <span class="vc-tab-dot" id="vc-quests-badge" hidden>0</span>
+    </button>
+    <button type="button" class="vc-tab" role="tab" aria-selected="false" data-tab="achievements">
+      <span>🏆</span> Badges
+    </button>
+    <button type="button" class="vc-tab" role="tab" aria-selected="false" data-tab="streak">
+      <span>🔥</span> Streak <span class="vc-tab-dot" id="vc-streak-badge" hidden>!</span>
+    </button>
+  </nav>
+
+  <!-- ==================== TAB 1: ROOM & CARE ==================== -->
+  <div class="vc-panel active" id="panel-room" role="tabpanel">
+    <section class="virtual-layout">
+      <div class="room-card card">
+        <div class="room-topline"><span id="room-title-label">🏡 MY CAT'S ROOM</span><span id="mood-label">MOOD: CURIOUS</span></div>
+        <div class="pixel-room" id="pixel-room" aria-label="Your virtual cat's room. Tap a spot to move your cat.">
+          <div class="weather-layer" id="weather-layer" aria-hidden="true"></div>
+          <div class="room-window"><span>✦</span><span>☁</span><span>✦</span></div>
+          <div class="room-shelf"><i></i><i></i><i></i></div>
+          <div class="room-plant">🌱</div>
+          <button class="room-object scratching-post" data-interact="scratch" type="button" aria-label="Scratching post">🐾<span></span></button>
+          <button class="room-object fish-tank" data-interact="fish" type="button" aria-label="Fish tank">🐠<span>〰</span></button>
+          <button class="room-object window-butterfly" data-interact="butterfly" type="button" aria-label="Butterfly at the window">🦋</button>
+          <button class="room-object yarn-toy" data-interact="yarn" type="button" aria-label="Yarn ball">🧶</button>
+          <button class="room-object water-fountain" data-interact="water" type="button" aria-label="Water fountain">💧<span>◡</span></button>
+          <div class="room-rug"></div>
+          <div class="cat-bed" aria-label="Cat's little bed"><span>♡</span></div>
+          <div class="room-bowl">◡</div>
+          <div class="toy-ball">●</div>
+          <div class="pixel-pet" id="pixel-pet" role="button" tabindex="0" aria-label="Your cat. Tap to pet.">
+            <div class="pixel-accessory" id="pixel-accessory"></div>
+            <svg class="cat-sprite" id="cat-sprite" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true"></svg>
+            <span class="pet-shadow"></span>
+            <span class="pet-heart" id="pet-heart">♥</span>
+            <span class="pixel-speech" id="pixel-speech" role="status" aria-live="polite"></span>
+            <span class="cat-reaction" id="cat-reaction" aria-hidden="true"></span>
+          </div>
+          <div class="room-hint" id="room-hint">Tap anywhere in the room to call your cat 🐾</div>
+        </div>
+        <div class="room-footer">
+          <span>🐾 <b id="cat-level">Level 1</b> <small id="cat-xp-label" class="vc-xp-inline"></small></span>
+          <span id="action-message" aria-live="polite">Your friend is waiting!</span>
+        </div>
+        <div class="cozy-room-controls">
+          <div class="cozy-weather-control">
+            <button type="button" class="sound-toggle" id="weather-enable-btn">🌦️ Check local weather</button>
+            <span id="weather-status" aria-live="polite">Weather is optional — Mochi won't access your location unless you ask.</span>
+          </div>
+          <div class="cozy-time-status" id="cozy-time-status">☀️ A lovely new day</div>
+        </div>
+        <button type="button" class="sound-toggle" id="sound-toggle" aria-pressed="true">🔊 Sound on</button>
       </div>
-    </div>
-    <p class="bond-note">You get 3 free Paw Saves. After those are used, restoring a missed-day bond costs 100 Fish Coins.</p>
-  </section>
-  <p class="virtual-footnote">Your cat's care, looks and room are saved in this browser. Your Pawprint Bond is saved to your account.</p>
+
+      <aside class="pet-panel">
+        <section class="card pet-profile">
+          <div class="panel-label">YOUR COLLECTION</div>
+          <label for="cat-name">Active cat's name</label>
+          <input id="cat-name" maxlength="18" placeholder="Give your cat a name">
+          <div class="choice-label-row">
+            <span class="choice-label">Switch owned cat</span>
+            <button type="button" class="vc-link-btn" id="open-shop-shortcut">+ Pet Shop 🛍️</button>
+          </div>
+          <div class="cat-choices owned-cat-choices" id="owned-cat-choices"></div>
+        </section>
+
+        <section class="card needs-card">
+          <div class="panel-label">CAT CARE</div>
+          <div class="need-row"><span>🍗 Hunger</span><b id="hunger-value">80%</b></div><div class="need-track"><i id="hunger-bar" style="width:80%"></i></div>
+          <div class="need-row"><span>💗 Happiness</span><b id="happy-value">80%</b></div><div class="need-track"><i id="happy-bar" style="width:80%"></i></div>
+          <div class="need-row"><span>⚡ Energy</span><b id="energy-value">80%</b></div><div class="need-track"><i id="energy-bar" style="width:80%"></i></div>
+          <div class="care-actions">
+            <button type="button" data-action="feed">🐟 Feed</button>
+            <button type="button" data-action="play">🧶 Play</button>
+            <button type="button" data-action="pet">♡ Pet</button>
+            <button type="button" data-action="sleep">🌙 Sleep</button>
+          </div>
+        </section>
+
+        <section class="card closet-card">
+          <div class="panel-label">TINY CLOSET</div>
+          <div class="accessory-row">
+            <button type="button" class="accessory-choice selected" data-accessory="none">No hat</button>
+            <button type="button" class="accessory-choice" data-accessory="cap">🧢 Cap</button>
+            <button type="button" class="accessory-choice" data-accessory="bow">🎀 Bow</button>
+          </div>
+          <p class="closet-note">Accessories save individually for each cat in your collection!</p>
+        </section>
+      </aside>
+    </section>
+
+    <section class="mochi-play-lab">
+      <div class="mochi-section-heading"><span>🎀 MOCHI'S LITTLE WORLD</span><small>tiny moments, big memories</small></div>
+      <div class="mochi-feature-grid">
+        <article class="card mochi-feature-card">
+          <div class="panel-label">🎮 PLAY TOGETHER</div>
+          <p class="mochi-feature-copy">Your companion has a few games up those tiny paws.</p>
+          <div class="mochi-button-grid">
+            <button type="button" id="hide-seek-btn">🙈 Hide &amp; seek</button>
+            <button type="button" id="butterfly-game-btn">🦋 Catch the butterfly</button>
+            <button type="button" id="photo-mode-btn">📸 Photo mode</button>
+          </div>
+          <p class="mochi-feature-status" id="game-status" aria-live="polite">Pick a game. Mochi is ready!</p>
+        </article>
+        <article class="card mochi-feature-card">
+          <div class="panel-label">🍓 TREAT TIME</div>
+          <p class="mochi-feature-copy">Discover which little snack your cat loves most.</p>
+          <div class="mochi-button-grid">
+            <button type="button" data-treat="fish">🐟 Fish bite</button>
+            <button type="button" data-treat="berry">🍓 Berry nibble</button>
+            <button type="button" data-treat="cookie">🍪 Paw cookie</button>
+          </div>
+          <p class="mochi-feature-status" id="treat-status" aria-live="polite">Favourite treat will be remembered!</p>
+        </article>
+        <article class="card mochi-feature-card">
+          <div class="panel-label">✨ TRICK TRAINING</div>
+          <p class="mochi-feature-copy">Teach your cat a new trick. Practice makes purr-fect!</p>
+          <div class="mochi-button-grid">
+            <button type="button" data-trick="wave">👋 Wave</button>
+            <button type="button" data-trick="dance">💃 Dance</button>
+            <button type="button" data-trick="sit">🐾 Sit</button>
+            <button type="button" data-trick="highfive">🖐️ High-five</button>
+          </div>
+          <p class="mochi-feature-status" id="trick-status">Tricks learned: <b id="tricks-learned">0</b> / 4</p>
+        </article>
+        <article class="card mochi-feature-card mochi-memory-card">
+          <div class="panel-label">📖 MOCHI REMEMBERS</div>
+          <div class="mochi-memory-stats">
+            <div><b id="favorite-activity">Not yet decided</b><small>Favourite activity</small></div>
+            <div><b id="last-play-session">This is the first hello!</b><small>Previous play session</small></div>
+            <div><b id="favorite-treat">Still discovering</b><small>Favourite treat</small></div>
+          </div>
+          <div class="mochi-diary-title">Little diary <span>💗</span></div>
+          <ul id="mochi-diary" class="mochi-diary"><li>Mochi is waiting to make her first memory!</li></ul>
+        </article>
+        <article class="card mochi-feature-card study-buddy-card">
+          <div class="panel-label">📚 STUDY BUDDY MODE</div>
+          <p class="mochi-feature-copy">Open your cozy study room. Your student avatar and Mochi will keep you company while you focus.</p>
+          <div class="study-buddy-scene"><span class="study-moon">✦</span><span class="study-cat">🐈‍⬛</span><span class="study-book">📖</span><span class="study-pencil">✏️</span></div>
+          <a class="study-open-link" href="/study-buddy.html" target="_blank" rel="noopener noreferrer">☕ Open Study Room ↗</a>
+          <p class="mochi-feature-status">25-minute focus sessions, 5-minute breaks and Mochi's encouragement. 💗</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card bond-card" aria-live="polite">
+      <div class="bond-topline"><span>🐾 PAWPRINT BOND</span><span id="bond-level">New Friend</span></div>
+      <p class="bond-greeting" id="bond-greeting">Mochi is excited to meet you! 💗</p>
+      <div class="bond-score-row"><strong id="bond-count">1 day together</strong><span id="bond-best">Best: 1 day</span></div>
+      <div class="bond-meter"><i id="bond-meter-fill" style="width:3%"></i></div>
+      <div class="bond-meta">
+        <span>🐾 Paw Saves left <b id="paw-saves-count">3 / 3</b></span>
+        <span>🐟 Fish Coins <b id="fish-coins-count">—</b></span>
+      </div>
+      <div class="bond-recovery" id="bond-recovery-actions" hidden>
+        <p>Mochi is waiting. Restore your bond for <b>100 Fish Coins</b>, or begin a new pawprint journey. Your cat and all permanent progress stay safe.</p>
+        <div class="bond-buttons">
+          <button type="button" class="bond-restore" id="bond-restore-btn">💗 Restore for 100 coins</button>
+          <button type="button" class="bond-restart" id="bond-restart-btn">Start fresh</button>
+        </div>
+      </div>
+      <p class="bond-note">You get 3 free Paw Saves. After those are used, restoring a missed-day bond costs 100 Fish Coins.</p>
+    </section>
+  </div>
+
+  <!-- ==================== TAB 2: VIRTUAL PET SHOP ==================== -->
+  <div class="vc-panel" id="panel-shop" role="tabpanel" hidden>
+    <section class="card vc-section-card">
+      <div class="vc-section-head">
+        <div>
+          <span class="panel-label">VIRTUAL PET SHOP</span>
+          <h2 class="cute">Adopt a New Companion</h2>
+          <p class="vc-section-sub">Earn Fish Coins through Daily Quests, Achievements, Bonding Streaks, and Cat Arcade. No real-money payments — ever.</p>
+        </div>
+        <div class="vc-wallet-chip">
+          <span>🐟</span>
+          <div>
+            <b id="shop-balance-val">—</b>
+            <small>Your Fish Coins</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="vc-shop-grid" id="vc-shop-grid"></div>
+    </section>
+  </div>
+
+  <!-- ==================== TAB 3: DAILY QUESTS ==================== -->
+  <div class="vc-panel" id="panel-quests" role="tabpanel" hidden>
+    <section class="card vc-section-card">
+      <div class="vc-section-head">
+        <div>
+          <span class="panel-label">DAILY QUESTS</span>
+          <h2 class="cute">Today's Cozy Checklist</h2>
+          <p class="vc-section-sub">Complete up to 5 quests every day to earn <b>25 Fish Coins</b>. Resets daily at 00:00 UTC.</p>
+        </div>
+        <div class="vc-quest-total-chip">
+          <b id="quests-earned-val">0 / 25 🐟</b>
+          <small id="quests-date-val">Today</small>
+        </div>
+      </div>
+      <div class="vc-progress-track" style="margin-bottom:16px;">
+        <div class="vc-progress-fill" id="quests-overall-bar" style="width:0%"></div>
+      </div>
+      <div class="vc-quest-list" id="vc-quest-list"></div>
+    </section>
+  </div>
+
+  <!-- ==================== TAB 4: ACHIEVEMENTS ==================== -->
+  <div class="vc-panel" id="panel-achievements" role="tabpanel" hidden>
+    <section class="card vc-section-card">
+      <div class="vc-section-head">
+        <div>
+          <span class="panel-label">PERMANENT BADGES</span>
+          <h2 class="cute">Companion Achievements</h2>
+          <p class="vc-section-sub">Unlock collectible badges as you care for your cats. Each badge awards a one-time Fish Coin bonus.</p>
+        </div>
+        <div class="vc-quest-total-chip">
+          <b id="ach-count-val">0 / 6</b>
+          <small>Unlocked</small>
+        </div>
+      </div>
+      <div class="vc-ach-grid" id="vc-ach-grid"></div>
+    </section>
+  </div>
+
+  <!-- ==================== TAB 5: DAILY BONDING STREAK ==================== -->
+  <div class="vc-panel" id="panel-streak" role="tabpanel" hidden>
+    <section class="card vc-section-card vc-streak-hero-card">
+      <div class="vc-section-head">
+        <div>
+          <span class="panel-label">MOCHI DAILY BONDING STREAK</span>
+          <h2 class="cute" id="streak-headline">Start your daily streak today!</h2>
+          <p class="vc-section-sub">Any meaningful interaction (feed, play, pet, treat, trick, or room play) with any owned cat counts once per calendar day.</p>
+        </div>
+        <div class="vc-streak-flame">
+          <span class="flame-emoji" aria-hidden="true">🔥</span>
+          <b id="streak-current-num">0</b>
+          <small>days</small>
+        </div>
+      </div>
+
+      <div class="vc-streak-metrics">
+        <div class="vc-metric-box">
+          <small>Best streak</small>
+          <b id="streak-best-num">0 days</b>
+        </div>
+        <div class="vc-metric-box">
+          <small>Bonding level</small>
+          <b id="streak-bond-lvl">Level 1</b>
+        </div>
+        <div class="vc-metric-box">
+          <small>Total moments</small>
+          <b id="streak-total-interactions">0</b>
+        </div>
+      </div>
+
+      <div class="vc-bond-xp-wrap">
+        <div class="need-row"><span>💗 Bonding Level Progress</span><b id="streak-bond-xp-text">0 / 100 XP</b></div>
+        <div class="vc-progress-track"><div class="vc-progress-fill" id="streak-bond-xp-bar" style="width:0%"></div></div>
+      </div>
+
+      <div class="vc-sub-title">Last 28 Days Calendar</div>
+      <div class="vc-calendar-grid" id="vc-calendar-grid" aria-label="28-day bonding streak calendar"></div>
+      <div class="vc-calendar-legend">
+        <span><i class="cal-dot bonded"></i> Bonded</span>
+        <span><i class="cal-dot today"></i> Today</span>
+        <span><i class="cal-dot missed"></i> Missed</span>
+      </div>
+
+      <div class="vc-sub-title" style="margin-top:20px;">Streak Milestone Rewards</div>
+      <div class="vc-milestones-grid" id="vc-milestones-grid"></div>
+    </section>
+  </div>
+
+  <p class="virtual-footnote">Your cats, quests, achievements, Fish Coins, and bonding streak sync securely to your I Love Meow account.</p>
 </main>
+
+<!-- Pet Shop Interactive Preview & Adopt Modal -->
+<div class="vc-modal-overlay" id="vc-preview-modal" role="dialog" aria-modal="true" aria-label="Preview virtual cat">
+  <div class="vc-modal-card" id="vc-preview-card"></div>
+</div>
+
 <script src="/app.js"></script>
 <script src="/virtual-cat.js"></script>
 </body>

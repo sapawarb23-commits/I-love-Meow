@@ -42,7 +42,7 @@ const sevenDaysAgoText = "to_char((CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTER
 
 // Translate only SQL constructs actually used by this application.
 // Values remain bound parameters; user input is never interpolated here.
-function toPostgres(sql) {
+export function toPostgres(sql) {
   let query = String(sql).trim().replace(/;$/, '');
   const ignoreConflict = /^INSERT\s+OR\s+IGNORE\s+INTO\b/i.test(query);
 
@@ -186,7 +186,73 @@ const SCHEMA_SQL = [
     pending_recovery INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT DEFAULT (${timestampText})
   )`,
+  `CREATE TABLE IF NOT EXISTS virtual_pets (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    species_key TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT 'Mochi',
+    accessory TEXT NOT NULL DEFAULT 'none',
+    hunger INTEGER NOT NULL DEFAULT 80,
+    happiness INTEGER NOT NULL DEFAULT 80,
+    energy INTEGER NOT NULL DEFAULT 80,
+    xp INTEGER NOT NULL DEFAULT 0,
+    level INTEGER NOT NULL DEFAULT 1,
+    mood TEXT NOT NULL DEFAULT 'CURIOUS',
+    is_active INTEGER NOT NULL DEFAULT 0,
+    purchased_at TEXT DEFAULT (${timestampText}),
+    updated_at TEXT DEFAULT (${timestampText}),
+    PRIMARY KEY (user_id, species_key)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_virtual_pets_user_active ON virtual_pets(user_id, is_active)',
+  `CREATE TABLE IF NOT EXISTS virtual_cat_daily_quests (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    quest_date TEXT NOT NULL,
+    quest_key TEXT NOT NULL,
+    progress INTEGER NOT NULL DEFAULT 0,
+    target INTEGER NOT NULL DEFAULT 1,
+    completed_at TEXT DEFAULT NULL,
+    claimed_at TEXT DEFAULT NULL,
+    reward_coins INTEGER NOT NULL DEFAULT 5,
+    PRIMARY KEY (user_id, quest_date, quest_key)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_vc_quests_user_date ON virtual_cat_daily_quests(user_id, quest_date)',
+  `CREATE TABLE IF NOT EXISTS virtual_cat_streaks (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    current_streak INTEGER NOT NULL DEFAULT 0,
+    best_streak INTEGER NOT NULL DEFAULT 0,
+    last_interaction_date TEXT DEFAULT NULL,
+    total_interactions INTEGER NOT NULL DEFAULT 0,
+    bonding_level INTEGER NOT NULL DEFAULT 1,
+    bonding_xp INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT (${timestampText})
+  )`,
+  `CREATE TABLE IF NOT EXISTS virtual_cat_streak_days (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    interaction_date TEXT NOT NULL,
+    interactions_count INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (user_id, interaction_date)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_vc_streak_days_user_date ON virtual_cat_streak_days(user_id, interaction_date DESC)',
+  `CREATE TABLE IF NOT EXISTS virtual_cat_streak_milestones (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    milestone_days INTEGER NOT NULL,
+    reward_coins INTEGER NOT NULL,
+    claimed_at TEXT DEFAULT (${timestampText}),
+    PRIMARY KEY (user_id, milestone_days)
+  )`,
+  `CREATE TABLE IF NOT EXISTS fish_coin_ledger (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    delta INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    ref_key TEXT DEFAULT NULL,
+    created_at TEXT DEFAULT (${timestampText}),
+    UNIQUE (user_id, reason, ref_key)
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_fish_coin_ledger_user ON fish_coin_ledger(user_id, created_at DESC)',
 ];
+
+export { SCHEMA_SQL };
 
 async function initSchema() {
   await pool.query('SELECT 1');
@@ -216,6 +282,39 @@ export async function all(sql, params = []) {
   await ready;
   const result = await pool.query(toPostgres(sql), params);
   return result.rows;
+}
+
+export async function withTransaction(fn) {
+  await ready;
+  const client = await pool.connect();
+  const tx = {
+    async run(sql, params = []) {
+      const result = await client.query(toPostgres(sql), params);
+      return {
+        lastInsertRowid: null,
+        changes: result.rowCount ?? 0,
+      };
+    },
+    async get(sql, params = []) {
+      const result = await client.query(toPostgres(sql), params);
+      return result.rows[0];
+    },
+    async all(sql, params = []) {
+      const result = await client.query(toPostgres(sql), params);
+      return result.rows;
+    },
+  };
+  try {
+    await client.query('BEGIN');
+    const value = await fn(tx);
+    await client.query('COMMIT');
+    return value;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function close() {

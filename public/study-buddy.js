@@ -1,6 +1,25 @@
 (() => {
   if (typeof Meow === 'undefined' || !Meow.requireAuth()) return;
   Meow.renderNav('study-buddy');
+
+  // Lock to landscape on native Android while Study Buddy is open and use
+  // light system-bar icons over the dark moonlit room.
+  if (Meow.isNative()) {
+    Meow.lockLandscapeForStudy();
+    Meow.syncSystemBars('dark');
+  }
+
+  const backLink = document.querySelector('.study-back');
+  if (backLink && Meow.isNative()) {
+    backLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      stopClock();
+      const targetHref = backLink.getAttribute('href') || '/virtual-cat.html';
+      Meow.restoreOrientationFromStudy().finally(() => {
+        window.location.href = targetHref;
+      });
+    });
+  }
   const userKey = 'ilm_virtual_cat_' + (Meow.user?.id || 'guest');
   const $ = id => document.getElementById(id);
   let state = {};
@@ -103,5 +122,9 @@
     document.body.dataset.studyTime = hour >= 6 && hour < 17 ? 'day' : hour >= 17 && hour < 20 ? 'sunset' : 'night';
   }
   updateAmbience(); setInterval(updateAmbience, 60000);
+  window.addEventListener('pagehide', () => {
+    stopClock();
+    if (Meow.isNative()) Meow.restoreOrientationFromStudy();
+  });
   window.addEventListener('beforeunload', stopClock);
 })();

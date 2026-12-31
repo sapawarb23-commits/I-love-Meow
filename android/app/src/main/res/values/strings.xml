@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">I Love Meow</string>
+    <string name="title_activity_main">I Love Meow</string>
+    <string name="package_name">in.ilovemeow.app</string>
+    <string name="custom_url_scheme">in.ilovemeow.app</string>
+</resources>

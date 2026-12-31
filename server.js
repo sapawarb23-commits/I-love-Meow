@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { run, get, all } from './db.js';
+import { run, get, all, withTransaction } from './db.js';
+import { createVirtualCatService } from './virtualCat.js';
 import { hashPassword, verifyPassword, createToken, verifyToken, tooManyAttempts } from './auth.js';
 import { ApiError, V } from './validate.js';
 import { applySecurityHeaders } from './security.js';
@@ -29,6 +30,7 @@ import { handleUploadSignature, deleteAsset, publicIdFromUrl, MAX_BYTES } from '
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PORT = process.env.PORT || 3000;
+const virtualCat = createVirtualCatService({ run, get, all, withTransaction });
 
 // ---------- helpers ----------
 
@@ -727,6 +729,86 @@ route('POST', '/api/virtual-cat/bond/start-fresh', async (req, res) => {
   const bond = await get('SELECT * FROM virtual_cat_bonds WHERE user_id = ?', [user.id]);
   const updatedUser = await get('SELECT fish_coins FROM users WHERE id = ?', [user.id]);
   sendJson(res, 200, { ...bond, fish_coins: updatedUser.fish_coins, greeting: 'A fresh pawprint adventure starts today! 🐾', restarted: true });
+});
+
+// ---- Virtual Cat Collection, Pet Shop, Daily Quests, Achievements & Streak ----
+
+route('GET', '/api/virtual-cat/state', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  const state = await virtualCat.getState(user.id);
+  sendJson(res, 200, state);
+});
+
+route('POST', '/api/virtual-cat/migrate', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  const body = await readBody(req);
+  const state = await virtualCat.migrateLegacyState(user.id, body || {});
+  sendJson(res, 200, state);
+});
+
+route('POST', '/api/virtual-cat/interact', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  if (tooManyAttempts('vc-interact:' + user.id, 90, 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'Easy on the paws! Give your cat a breather for a moment.');
+  }
+  const body = await readBody(req);
+  const result = await virtualCat.recordInteraction(user.id, {
+    action: body.action,
+    speciesKey: body.species_key,
+  });
+  sendJson(res, 200, result);
+});
+
+route('POST', '/api/virtual-cat/shop/purchase', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  if (tooManyAttempts('vc-shop:' + user.id, 20, 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'Too many shop requests. Try again in a moment.');
+  }
+  const body = await readBody(req);
+  const speciesKey = V.requiredString(body.species_key, { field: 'species_key', max: 40 });
+  const result = await virtualCat.purchasePet(user.id, speciesKey);
+  sendJson(res, 201, result);
+});
+
+route('POST', '/api/virtual-cat/pets/active', async (req, res) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  const body = await readBody(req);
+  const speciesKey = V.requiredString(body.species_key, { field: 'species_key', max: 40 });
+  const state = await virtualCat.setActivePet(user.id, speciesKey);
+  sendJson(res, 200, state);
+});
+
+route('PATCH', '/api/virtual-cat/pets/:species', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  const body = await readBody(req);
+  const state = await virtualCat.updatePetProfile(user.id, decodeURIComponent(params.species), {
+    name: body.name,
+    accessory: body.accessory,
+  });
+  sendJson(res, 200, state);
+});
+
+route('POST', '/api/virtual-cat/quests/:key/claim', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  if (tooManyAttempts('vc-quest:' + user.id, 30, 60_000)) {
+    throw new ApiError(429, 'RATE_LIMITED', 'Too many quest claims at once. Try again shortly.');
+  }
+  const result = await virtualCat.claimDailyQuest(user.id, decodeURIComponent(params.key));
+  sendJson(res, 200, result);
+});
+
+route('POST', '/api/virtual-cat/streaks/milestones/:days/claim', async (req, res, params) => {
+  const user = await getAuthedUser(req);
+  if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Not authenticated.');
+  const result = await virtualCat.claimStreakMilestone(user.id, Number(params.days));
+  sendJson(res, 200, result);
 });
 
 // ---- Games ----

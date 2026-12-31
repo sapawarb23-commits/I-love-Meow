@@ -4,7 +4,7 @@
 <head>
 <script defer src="/analytics.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
 <title>Explore — I Love Meow</title>
 <meta name="description" content="Explore the I Love Meow community, discover cats, browse breeds, and find interesting Meows.">
@@ -80,18 +80,25 @@
     <button class="clear-filters" id="clear-filters" style="display:none;">Clear filters ✕</button>
   </div>
 
-  <div id="explore-skeleton" class="masonry">
-    <div class="masonry-item card skeleton-card" style="height:220px;"></div>
-    <div class="masonry-item card skeleton-card" style="height:280px;"></div>
-    <div class="masonry-item card skeleton-card" style="height:190px;"></div>
-    <div class="masonry-item card skeleton-card" style="height:250px;"></div>
+  <div id="explore-skeleton" class="explore-discovery-grid">
+    <div class="card skeleton-card explore-skel-tile"></div>
+    <div class="card skeleton-card explore-skel-tile"></div>
+    <div class="card skeleton-card explore-skel-tile"></div>
+    <div class="card skeleton-card explore-skel-tile"></div>
+    <div class="card skeleton-card explore-skel-tile"></div>
+    <div class="card skeleton-card explore-skel-tile"></div>
   </div>
 
-  <div class="masonry" id="explore-grid"></div>
+  <div class="explore-discovery-grid" id="explore-grid"></div>
   <div id="explore-empty"></div>
 
-  <button id="load-more-explore" class="btn btn-ghost btn-block" style="display:none; margin-top:10px;">Load more</button>
+  <button id="load-more-explore" class="btn btn-ghost btn-block" style="display:none; margin-top:14px;">Load more</button>
 
+</div>
+
+<!-- Full post detail sheet/modal when tapping an Explore thumbnail -->
+<div class="explore-detail-overlay" id="explore-detail-overlay" role="dialog" aria-modal="true" aria-label="Meow post details">
+  <div class="explore-detail-sheet" id="explore-detail-sheet"></div>
 </div>
 
 <script src="/app.js"></script>
@@ -112,6 +119,7 @@
 
   let offset = 0;
   const PAGE_SIZE = 24;
+  const explorePostsById = new Map();
 
   // ---- Filter dropdowns, populated from real data ----
 
@@ -147,40 +155,213 @@
     }
   }
 
+  function topReactionEmoji(reactions) {
+    const top = Object.entries(reactions?.counts || {}).sort((a, b) => b[1] - a[1])[0];
+    return top ? Meow.REACTIONS[top[0]] : '🐾';
+  }
+
   function explorCardHtml(m) {
-    const catLine = m.cat_name
-      ? `${Meow.escapeHtml(m.cat_name)}${m.cat_breed ? ' · ' + Meow.escapeHtml(m.cat_breed) : ''}`
+    const catPill = m.cat_name
+      ? `<span class="explore-cat-pill">🐱 ${Meow.escapeHtml(m.cat_name)}</span>`
       : '';
+    const hasImg = !!m.image_url;
+    const textPreview = Meow.escapeHtml(m.caption || 'Shared a Meow');
 
     return `
-      <div class="masonry-item">
-        <div class="card lift explore-card" data-id="${m.id}">
-          ${m.image_url
-            ? `<img src="${Meow.escapeHtml(m.image_url)}" alt="" loading="lazy" onerror="this.closest('.explore-card').classList.add('no-image-card'); this.remove();">`
-            : ''}
+      <article class="card explore-tile" data-id="${Meow.escapeHtml(m.id)}" role="button" tabindex="0" aria-label="Open Meow by @${Meow.escapeHtml(m.author_username)}">
+        <div class="explore-thumb-wrap ${hasImg ? '' : 'is-text-only'}">
+          ${hasImg
+            ? `<img class="explore-thumb-img" src="${Meow.escapeHtml(m.image_url)}" alt="${Meow.escapeHtml(m.caption || ('Meow by @' + m.author_username))}" loading="lazy" onerror="const w=this.parentElement; w.classList.add('is-text-only'); this.remove(); const p=document.createElement('div'); p.className='explore-thumb-text'; p.textContent=${JSON.stringify(m.caption || '🐾 Photo unavailable')}; w.prepend(p);">`
+            : `<div class="explore-thumb-text"><span class="explore-thumb-paw" aria-hidden="true">🐾</span><p>${textPreview}</p></div>`}
+          ${catPill}
+        </div>
 
-          <div class="explore-body ${!m.image_url ? 'no-image-card' : ''}">
-            ${m.caption ? `<div class="explore-caption">${Meow.escapeHtml(m.caption)}</div>` : ''}
-
-            <div class="explore-meta">
-              <span class="avatar-emoji" style="width:22px;height:22px;font-size:11px;">${m.author_avatar || '🐱'}</span>
-              <a class="account-link" href="/user.html?id=${encodeURIComponent(m.author_id)}">@${Meow.escapeHtml(m.author_username)}</a>
-              ${catLine ? `<span>· ${catLine}</span>` : ''}
-            </div>
-
-            <div class="explore-stats">
-              <span>${(() => {
-                const top = Object.entries(m.reactions.counts || {}).sort((a,b) => b[1] - a[1])[0];
-                return top ? Meow.REACTIONS[top[0]] : '🐾';
-              })()} ${m.reactions.total}</span>
-
-              <span>💬 ${m.meowmentCount}</span>
+        <div class="explore-tile-foot">
+          ${hasImg && m.caption ? `<div class="explore-tile-caption">${Meow.escapeHtml(m.caption)}</div>` : ''}
+          <div class="explore-tile-bottom">
+            <a class="explore-tile-author account-link" href="/user.html?id=${encodeURIComponent(m.author_id)}" onclick="event.stopPropagation()">
+              ${Meow.avatarHtml(m, { size: 20, className: 'explore-tile-avatar' })}
+              <span>@${Meow.escapeHtml(m.author_username)}</span>
+            </a>
+            <div class="explore-tile-stats">
+              <span class="tile-rx-stat">${topReactionEmoji(m.reactions)} ${m.reactions.total}</span>
+              <span class="tile-mm-stat">💬 ${m.meowmentCount}</span>
             </div>
           </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function updateTileStats(meowId) {
+    const m = explorePostsById.get(meowId);
+    const tile = document.querySelector(`.explore-tile[data-id="${CSS.escape(meowId)}"]`);
+    if (!m || !tile) return;
+    const rxEl = tile.querySelector('.tile-rx-stat');
+    const mmEl = tile.querySelector('.tile-mm-stat');
+    if (rxEl) rxEl.textContent = `${topReactionEmoji(m.reactions)} ${m.reactions.total}`;
+    if (mmEl) mmEl.textContent = `💬 ${m.meowmentCount}`;
+  }
+
+  function countThreadNodes(nodes) {
+    return (nodes || []).reduce((sum, n) => sum + 1 + countThreadNodes(n.replies), 0);
+  }
+
+  function detailCommentHtml(mm, depth = 0) {
+    const bodyHtml = mm.deleted
+      ? `<span style="opacity:.5; font-style:italic;">[deleted]</span>`
+      : Meow.renderWithMentions(mm.body || '');
+    return `
+      <div class="meowment ${depth > 0 ? 'is-reply' : ''} ${mm.pinned ? 'is-pinned' : ''}" style="${depth > 0 ? 'margin-left:18px;' : ''}">
+        ${Meow.avatarHtml(mm, { size: 26, className: 'flex-shrink' })}
+        <div style="flex:1; min-width:0;">
+          ${mm.pinned ? `<div class="badge" style="margin-bottom:4px;">📌 Pinned</div>` : ''}
+          <div>
+            <b>@${Meow.escapeHtml(mm.author_username)}</b>
+            <span class="mm-body">${bodyHtml}</span>
+          </div>
+          ${mm.gif_url ? `<img src="${Meow.escapeHtml(mm.gif_url)}" alt="Attached GIF" loading="lazy" style="max-width:190px; border-radius:10px; margin-top:6px;" onerror="this.style.display='none'">` : ''}
+          <div style="font-size:11px; opacity:.55; margin-top:3px;">${Meow.timeAgo(mm.created_at)}</div>
+          ${(mm.replies || []).length ? `<div class="mm-replies">${mm.replies.map(r => detailCommentHtml(r, depth + 1)).join('')}</div>` : ''}
         </div>
       </div>
     `;
   }
+
+  function closeExploreDetail() {
+    const overlay = document.getElementById('explore-detail-overlay');
+    if (!overlay) return;
+    overlay.classList.remove('open');
+    document.body.classList.remove('explore-modal-open');
+    document.body.style.overflow = '';
+  }
+
+  async function loadDetailComments(meowId, sheet) {
+    const listEl = sheet.querySelector('.detail-comments-list');
+    const countEl = sheet.querySelector('.detail-mm-count');
+    if (!listEl) return;
+    try {
+      const { meowments } = await Meow.api(`/api/meows/${encodeURIComponent(meowId)}/meowments`);
+      const total = countThreadNodes(meowments);
+      const cached = explorePostsById.get(meowId);
+      if (cached) {
+        cached.meowmentCount = total;
+        updateTileStats(meowId);
+      }
+      if (countEl) countEl.textContent = total;
+      listEl.innerHTML = meowments.length
+        ? meowments.map(mm => detailCommentHtml(mm, 0)).join('')
+        : `<p class="detail-empty-comments">No Meowments yet — start the conversation.</p>`;
+    } catch (err) {
+      listEl.innerHTML = `<p class="detail-empty-comments">Could not load comments right now.</p>`;
+    }
+  }
+
+  function openExploreDetail(meowId) {
+    const m = explorePostsById.get(meowId);
+    if (!m) return;
+    const overlay = document.getElementById('explore-detail-overlay');
+    const sheet = document.getElementById('explore-detail-sheet');
+    const catLine = m.cat_name
+      ? ` · with <b>${Meow.escapeHtml(m.cat_name)}</b>${m.cat_breed ? ' (' + Meow.escapeHtml(m.cat_breed) + ')' : ''}`
+      : '';
+
+    sheet.innerHTML = `
+      <div class="explore-detail-header">
+        <div class="explore-detail-author">
+          ${Meow.avatarHtml(m, { size: 36 })}
+          <div style="min-width:0;">
+            <div class="meow-author">
+              <a class="account-link" href="/user.html?id=${encodeURIComponent(m.author_id)}">@${Meow.escapeHtml(m.author_username)}</a>${catLine}
+            </div>
+            <div class="meow-meta">${Meow.timeAgo(m.created_at)}</div>
+          </div>
+        </div>
+        <button type="button" class="explore-detail-close" id="explore-detail-close" aria-label="Close post details">✕</button>
+      </div>
+
+      <div class="explore-detail-body">
+        ${m.image_url ? `
+          <div class="explore-detail-media">
+            <img src="${Meow.escapeHtml(m.image_url)}" alt="Photo shared by @${Meow.escapeHtml(m.author_username)}" data-lightbox="${Meow.escapeHtml(m.image_url)}">
+            <span class="explore-zoom-hint">Tap photo to zoom</span>
+          </div>
+        ` : ''}
+
+        ${m.caption ? `<div class="explore-detail-caption">${Meow.renderWithMentions(m.caption)}</div>` : ''}
+
+        <div class="meow-actions explore-detail-actions">
+          ${Meow.reactionBarHtml(m.reactions)}
+          <span class="pill-btn" style="cursor:default;">💬 <span class="detail-mm-count">${m.meowmentCount}</span> Meowments</span>
+        </div>
+
+        <div class="explore-detail-comments">
+          <div class="detail-comments-list">${Meow.loadingCatHtml('Loading Meowments…')}</div>
+          <form class="meowment-form detail-comment-form">
+            <input type="text" class="detail-mm-input" placeholder="Write a Meowment..." maxlength="500">
+            <button type="submit" class="btn btn-primary" style="padding:10px 16px;">Send</button>
+          </form>
+        </div>
+      </div>
+    `;
+
+    sheet.querySelector('#explore-detail-close').addEventListener('click', closeExploreDetail);
+    Meow.attachReactionBar(sheet, m.id, (updatedReactions) => {
+      m.reactions = updatedReactions;
+      updateTileStats(m.id);
+    });
+
+    sheet.querySelector('.detail-comment-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = sheet.querySelector('.detail-mm-input');
+      const body = input.value.trim();
+      if (!body) return;
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        await Meow.api(`/api/meows/${encodeURIComponent(m.id)}/meowments`, {
+          method: 'POST',
+          body: { body },
+        });
+        input.value = '';
+        if (window.ilmTrack) window.ilmTrack('explore', 'comment_created');
+        await loadDetailComments(m.id, sheet);
+      } catch (err) {
+        Meow.toast(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    overlay.classList.add('open');
+    document.body.classList.add('explore-modal-open');
+    document.body.style.overflow = 'hidden';
+    if (window.ilmTrack) window.ilmTrack('explore', 'post_opened');
+    loadDetailComments(m.id, sheet);
+  }
+
+  document.getElementById('explore-detail-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'explore-detail-overlay') closeExploreDetail();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('explore-detail-overlay').classList.contains('open')) {
+      closeExploreDetail();
+    }
+  });
+
+  document.getElementById('explore-grid').addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;
+    const tile = e.target.closest('.explore-tile');
+    if (tile) openExploreDetail(tile.dataset.id);
+  });
+  document.getElementById('explore-grid').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const tile = e.target.closest('.explore-tile');
+    if (tile && !e.target.closest('a')) {
+      e.preventDefault();
+      openExploreDetail(tile.dataset.id);
+    }
+  });
 
   function renderEmpty() {
     document.getElementById('explore-empty').innerHTML = `
@@ -195,11 +376,12 @@
   async function loadExplore(reset = true) {
     if (reset) {
       offset = 0;
+      explorePostsById.clear();
       document.getElementById('explore-grid').innerHTML = '';
       document.getElementById('explore-empty').innerHTML = '';
     }
 
-    document.getElementById('explore-skeleton').style.display = reset ? 'block' : 'none';
+    document.getElementById('explore-skeleton').style.display = reset ? 'grid' : 'none';
 
     const params = new URLSearchParams({
       ...filters,
@@ -223,6 +405,7 @@
       }
 
       results.forEach(m => {
+        explorePostsById.set(m.id, m);
         grid.insertAdjacentHTML('beforeend', explorCardHtml(m));
       });
 

@@ -2,10 +2,44 @@
 // below; there is no mock data or fake response anywhere in this file.
 
 const Meow = {
+  // Production backend origin used when running inside the native Capacitor app.
+  // Web deployments keep using same-origin relative /api/... requests.
+  PRODUCTION_API_ORIGIN: 'https://www.ilovemeow.in',
+
   // "Remember me" checked -> localStorage (persists across browser restarts).
   // "Remember me" unchecked -> sessionStorage (cleared when the tab/browser closes).
   token: localStorage.getItem('ilm_token') || sessionStorage.getItem('ilm_token') || null,
   user: JSON.parse(localStorage.getItem('ilm_user') || sessionStorage.getItem('ilm_user') || 'null'),
+
+  isNative() {
+    try {
+      const cap = window.Capacitor;
+      if (!cap) return false;
+      if (typeof cap.isNativePlatform === 'function') return cap.isNativePlatform();
+      const platform = typeof cap.getPlatform === 'function' ? cap.getPlatform() : '';
+      return platform === 'android' || platform === 'ios';
+    } catch {
+      return false;
+    }
+  },
+
+  apiBaseUrl() {
+    if (!this.isNative()) return '';
+    try {
+      const override = localStorage.getItem('ilm_api_base');
+      if (override && /^https?:\/\//i.test(override.trim())) {
+        return override.trim().replace(/\/+$/, '');
+      }
+    } catch {}
+    return this.PRODUCTION_API_ORIGIN;
+  },
+
+  apiUrl(path) {
+    if (/^https?:\/\//i.test(path)) return path;
+    const base = this.apiBaseUrl();
+    if (!base) return path;
+    return base + (path.startsWith('/') ? path : '/' + path);
+  },
 
   setSession(token, user) {
     this.token = token;
@@ -24,12 +58,51 @@ const Meow = {
   },
 
   async api(path, { method = 'GET', body } = {}) {
-    const headers = { 'Content-Type': 'application/json' };
+    const upperMethod = String(method || 'GET').toUpperCase();
+    const headers = { Accept: 'application/json' };
+    if (body !== undefined || upperMethod === 'POST' || upperMethod === 'PUT' || upperMethod === 'PATCH') {
+      headers['Content-Type'] = 'application/json';
+    }
     if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
-    const res = await fetch(path, {
-      method,
+
+    const url = this.apiUrl(path);
+    const nativeHttp = this.isNative() ? window.Capacitor?.Plugins?.CapacitorHttp : null;
+
+    // On native Android, route API requests through Capacitor's built-in
+    // native HTTP client so requests to https://www.ilovemeow.in work reliably
+    // without WebView cross-origin restrictions, while keeping browser XHR
+    // untouched for direct Cloudinary multipart uploads.
+    if (nativeHttp && typeof nativeHttp.request === 'function') {
+      let res;
+      try {
+        const reqOpts = {
+          url,
+          method: upperMethod,
+          headers,
+          connectTimeout: 15000,
+          readTimeout: 20000,
+        };
+        if (body !== undefined) reqOpts.data = body;
+        res = await nativeHttp.request(reqOpts);
+      } catch {
+        throw new Error("We couldn't reach I Love Meow. Check your internet connection and try again.");
+      }
+      let data = res?.data;
+      if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch { data = {}; }
+      }
+      if (!data || typeof data !== 'object') data = {};
+      const status = Number(res?.status || 0);
+      if (status < 200 || status >= 300) {
+        throw new Error(data.error || this.friendlyError(status));
+      }
+      return data;
+    }
+
+    const res = await fetch(url, {
+      method: upperMethod,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     let data = {};
     try { data = await res.json(); } catch {}
@@ -99,11 +172,19 @@ const Meow = {
 
   renderNav(activePage) {
     const el = document.getElementById('app-nav');
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+    const themeIcon = currentTheme === 'dark' ? '☀️' : '🌙';
+    const handleLogout = () => {
+      this.clearSession();
+      window.location.href = this.isNative() ? '/login.html' : '/';
+    };
+
     if (el) {
       const loggedIn = !!this.token;
       const avatar = loggedIn ? this.avatarHtml(this.user, { size: 30, className: 'nav-avatar-img' }) : '';
+      const brandHref = loggedIn && this.isNative() ? '/feed.html' : '/';
       el.innerHTML = `
-        <a href="/" class="brand"><span>🐾</span><span>I Love Meow</span></a>
+        <a href="${brandHref}" class="brand"><span>🐾</span><span>I Love Meow</span></a>
         <div class="app-nav-links">
           ${loggedIn ? `
             <a href="/feed.html" class="${activePage === 'feed' ? 'active' : ''}">Feed</a>
@@ -112,48 +193,77 @@ const Meow = {
             <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}">Games</a>
             <a href="/virtual-cat.html" class="${activePage === 'virtual-cat' ? 'active' : ''}">Virtual Cat</a>
             <a href="/profile.html" class="${activePage === 'profile' ? 'active' : ''}">Profile</a>
-            <button id="logout-btn">Log out</button>
+            <button id="logout-btn" type="button">Log out</button>
+            <div class="app-nav-mobile-actions">
+              <a href="/breeds.html" class="nav-icon-btn ${activePage === 'breeds' ? 'active' : ''}" aria-label="Breed Explorer" title="Breed Explorer">📚</a>
+              <button type="button" class="nav-icon-btn nav-theme-btn" id="nav-theme-btn" aria-label="Toggle dark mode" title="Toggle dark mode">${themeIcon}</button>
+              <button type="button" class="nav-icon-btn" id="mobile-logout-btn" aria-label="Log out" title="Log out">🚪</button>
+            </div>
             <a href="/profile.html" class="nav-avatar" title="Your profile">${avatar}</a>
           ` : `
             <a href="/login.html" class="${activePage === 'login' ? 'active' : ''}">Log in</a>
             <a href="/register.html" class="nav-cta ${activePage === 'register' ? 'active' : ''}">Join the Clowder</a>
+            <div class="app-nav-mobile-actions">
+              <button type="button" class="nav-icon-btn nav-theme-btn" id="nav-theme-btn" aria-label="Toggle dark mode" title="Toggle dark mode">${themeIcon}</button>
+            </div>
           `}
         </div>
       `;
       const logoutBtn = document.getElementById('logout-btn');
-      if (logoutBtn) {
-        logoutBtn.addEventListener('click', () => {
-          this.clearSession();
-          window.location.href = '/';
+      if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+      const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
+      if (mobileLogoutBtn) {
+        mobileLogoutBtn.addEventListener('click', () => {
+          if (confirm('Log out of I Love Meow?')) handleLogout();
         });
+      }
+      const navThemeBtn = document.getElementById('nav-theme-btn');
+      if (navThemeBtn) {
+        navThemeBtn.addEventListener('click', () => this.toggleTheme());
       }
     }
 
-    // Mobile bottom dock — only meaningful once logged in; on public pages it just links home/login.
+    // Native-feeling 5-tab mobile bottom bar with clear icons + labels.
     const dock = document.getElementById('mobile-dock');
     if (dock) {
       const loggedIn = !!this.token;
+      dock.setAttribute('role', 'navigation');
+      dock.setAttribute('aria-label', 'Primary mobile navigation');
       dock.innerHTML = loggedIn ? `
-        <a href="/feed.html" class="${activePage === 'feed' ? 'active' : ''}">🏠</a>
-        <a href="/explore.html" class="${activePage === 'explore' ? 'active' : ''}">🧭</a>
-        <a href="/breeds.html" class="${activePage === 'breeds' ? 'active' : ''}">📚</a>
-        <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}">🎮</a>
-        <a href="/virtual-cat.html" class="${activePage === 'virtual-cat' ? 'active' : ''}">🐈</a>
-        <a href="/profile.html" class="${activePage === 'profile' ? 'active' : ''}">🐾</a>
-        <a href="#" id="dock-logout">🚪</a>
+        <a href="/feed.html" class="${activePage === 'feed' ? 'active' : ''}" aria-label="Feed">
+          <span class="dock-icon" aria-hidden="true">🏠</span>
+          <span class="dock-label">Feed</span>
+        </a>
+        <a href="/explore.html" class="${activePage === 'explore' ? 'active' : ''}" aria-label="Explore">
+          <span class="dock-icon" aria-hidden="true">🧭</span>
+          <span class="dock-label">Explore</span>
+        </a>
+        <a href="/games.html" class="${activePage === 'games' ? 'active' : ''}" aria-label="Arcade">
+          <span class="dock-icon" aria-hidden="true">🎮</span>
+          <span class="dock-label">Arcade</span>
+        </a>
+        <a href="/virtual-cat.html" class="${activePage === 'virtual-cat' ? 'active' : ''}" aria-label="Mochi">
+          <span class="dock-icon" aria-hidden="true">🐈</span>
+          <span class="dock-label">Mochi</span>
+        </a>
+        <a href="/profile.html" class="${activePage === 'profile' ? 'active' : ''}" aria-label="Profile">
+          <span class="dock-icon" aria-hidden="true">🐾</span>
+          <span class="dock-label">Profile</span>
+        </a>
       ` : `
-        <a href="/" class="${activePage === 'home' ? 'active' : ''}">🏠</a>
-        <a href="/login.html" class="${activePage === 'login' ? 'active' : ''}">🔑</a>
-        <a href="/register.html" class="${activePage === 'register' ? 'active' : ''}">✨</a>
+        <a href="/" class="${activePage === 'home' ? 'active' : ''}" aria-label="Home">
+          <span class="dock-icon" aria-hidden="true">🏠</span>
+          <span class="dock-label">Home</span>
+        </a>
+        <a href="/login.html" class="${activePage === 'login' ? 'active' : ''}" aria-label="Log in">
+          <span class="dock-icon" aria-hidden="true">🔑</span>
+          <span class="dock-label">Log in</span>
+        </a>
+        <a href="/register.html" class="${activePage === 'register' ? 'active' : ''}" aria-label="Join">
+          <span class="dock-icon" aria-hidden="true">✨</span>
+          <span class="dock-label">Join</span>
+        </a>
       `;
-      const dockLogout = document.getElementById('dock-logout');
-      if (dockLogout) {
-        dockLogout.addEventListener('click', (e) => {
-          e.preventDefault();
-          this.clearSession();
-          window.location.href = '/';
-        });
-      }
     }
   },
 
@@ -232,23 +342,206 @@ const Meow = {
   // ---- Dark mode ----
   // The <head> of each app page also runs a tiny inline script before this
   // file loads, so the correct theme applies before first paint (no flash).
+  syncSystemBars(theme) {
+    if (!this.isNative()) return;
+    try {
+      const bars = window.Capacitor?.Plugins?.SystemBars;
+      if (bars && typeof bars.setStyle === 'function') {
+        bars.setStyle({ style: theme === 'dark' ? 'DARK' : 'LIGHT' });
+      }
+    } catch {}
+  },
+
+  toggleTheme() {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('ilm_theme', next);
+    const icon = next === 'dark' ? '☀️' : '🌙';
+    const fixedBtn = document.getElementById('theme-toggle-btn');
+    if (fixedBtn) fixedBtn.textContent = icon;
+    const navBtn = document.getElementById('nav-theme-btn');
+    if (navBtn) navBtn.textContent = icon;
+    this.syncSystemBars(next);
+  },
+
   initTheme() {
     const applied = document.documentElement.getAttribute('data-theme') || 'light';
+    this.syncSystemBars(applied);
     let btn = document.getElementById('theme-toggle-btn');
     if (!btn) {
       btn = document.createElement('button');
       btn.id = 'theme-toggle-btn';
       btn.className = 'theme-toggle theme-toggle-fixed';
       btn.title = 'Toggle dark mode';
+      btn.setAttribute('aria-label', 'Toggle dark mode');
       document.body.appendChild(btn);
     }
     btn.textContent = applied === 'dark' ? '☀️' : '🌙';
-    btn.onclick = () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem('ilm_theme', next);
-      btn.textContent = next === 'dark' ? '☀️' : '🌙';
-    };
+    btn.onclick = () => this.toggleTheme();
+    if (document.getElementById('nav-theme-btn')) {
+      btn.classList.add('has-nav-theme-toggle');
+    }
+  },
+
+  // ---- Screen orientation helpers (Study Buddy landscape lock) ----
+  async lockLandscapeForStudy() {
+    if (!this.isNative()) {
+      try {
+        if (window.screen?.orientation?.lock) {
+          await window.screen.orientation.lock('landscape');
+        }
+      } catch {}
+      return;
+    }
+    const orientationPlugin = window.Capacitor?.Plugins?.ScreenOrientation;
+    if (!orientationPlugin || typeof orientationPlugin.lock !== 'function') return;
+    try {
+      if (sessionStorage.getItem('ilm_study_orientation_locked') !== '1') {
+        let prev = 'portrait-primary';
+        if (typeof orientationPlugin.orientation === 'function') {
+          const info = await orientationPlugin.orientation();
+          if (info?.type) prev = info.type;
+        }
+        sessionStorage.setItem('ilm_prev_orientation', prev);
+      }
+      sessionStorage.setItem('ilm_study_orientation_locked', '1');
+      await orientationPlugin.lock({ orientation: 'landscape' });
+    } catch {}
+  },
+
+  async restoreOrientationFromStudy() {
+    const wasLocked = sessionStorage.getItem('ilm_study_orientation_locked') === '1';
+    const prev = sessionStorage.getItem('ilm_prev_orientation') || 'portrait-primary';
+    sessionStorage.removeItem('ilm_study_orientation_locked');
+    sessionStorage.removeItem('ilm_prev_orientation');
+
+    if (!this.isNative()) {
+      try {
+        if (window.screen?.orientation?.unlock) window.screen.orientation.unlock();
+      } catch {}
+      return;
+    }
+    const orientationPlugin = window.Capacitor?.Plugins?.ScreenOrientation;
+    if (!orientationPlugin) return;
+    try {
+      const target = prev.startsWith('portrait') ? prev : 'portrait';
+      if (typeof orientationPlugin.lock === 'function') {
+        await orientationPlugin.lock({ orientation: target });
+      }
+      if (wasLocked && typeof orientationPlugin.unlock === 'function') {
+        setTimeout(() => {
+          if (window.location.pathname !== '/study-buddy.html') {
+            try { orientationPlugin.unlock(); } catch {}
+          }
+        }, 1200);
+      }
+    } catch {}
+  },
+
+  // ---- Native Android (Capacitor) lifecycle & navigation ----
+  initNativeApp() {
+    if (!this.isNative()) return;
+    document.documentElement.classList.add('is-native-app');
+
+    // Safety net: if the user navigated away from Study Buddy by any route,
+    // immediately restore portrait / default orientation.
+    if (window.location.pathname !== '/study-buddy.html' && sessionStorage.getItem('ilm_study_orientation_locked') === '1') {
+      this.restoreOrientationFromStudy();
+    }
+
+    // Keep internal target="_blank" links (e.g., Study Buddy room) inside the WebView.
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[target="_blank"]');
+      if (!link) return;
+      const href = link.getAttribute('href') || '';
+      if (href.startsWith('/') && !href.startsWith('//')) {
+        e.preventDefault();
+        window.location.href = href;
+      }
+    });
+
+    // Wire Android hardware/gesture Back button via @capacitor/app.
+    const capApp = window.Capacitor?.Plugins?.App;
+    if (capApp && typeof capApp.addListener === 'function' && !window.__ilmBackWired) {
+      window.__ilmBackWired = true;
+      let lastBackAt = 0;
+
+      capApp.addListener('backButton', ({ canGoBack }) => {
+        // 1. Dismiss open overlays/popovers before navigating away.
+        const lightbox = document.getElementById('ilm-lightbox');
+        if (lightbox && lightbox.classList.contains('open')) {
+          lightbox.classList.remove('open');
+          const img = lightbox.querySelector('img');
+          if (img) img.classList.remove('zoomed');
+          return;
+        }
+        const exploreDetail = document.getElementById('explore-detail-overlay');
+        if (exploreDetail && exploreDetail.classList.contains('open')) {
+          exploreDetail.classList.remove('open');
+          document.body.classList.remove('explore-modal-open');
+          document.body.style.overflow = '';
+          return;
+        }
+        const breedOverlay = document.getElementById('breed-overlay');
+        if (breedOverlay && breedOverlay.classList.contains('open')) {
+          breedOverlay.classList.remove('open');
+          return;
+        }
+        const vcPreviewModal = document.getElementById('vc-preview-modal');
+        if (vcPreviewModal && vcPreviewModal.classList.contains('open')) {
+          vcPreviewModal.classList.remove('open');
+          return;
+        }
+        const openPicker = document.querySelector('.reaction-picker.open');
+        if (openPicker) {
+          openPicker.classList.remove('open');
+          return;
+        }
+        const searchDrop = document.getElementById('search-dropdown');
+        if (searchDrop && searchDrop.style.display !== 'none') {
+          searchDrop.style.display = 'none';
+          return;
+        }
+
+        const path = window.location.pathname || '/';
+
+        // 2. Child screens step back to their parent section cleanly.
+        if (path.startsWith('/game-')) {
+          window.location.href = '/games.html';
+          return;
+        }
+        if (path === '/study-buddy.html') {
+          this.restoreOrientationFromStudy().finally(() => {
+            window.location.href = '/virtual-cat.html';
+          });
+          return;
+        }
+        if (path === '/user.html' || path === '/breeds.html' || path === '/register.html') {
+          if (canGoBack && window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.href = this.token ? '/feed.html' : '/login.html';
+          }
+          return;
+        }
+
+        // 3. Secondary bottom-bar tabs return to Feed first (standard Android tab UX).
+        const secondaryTabs = ['/explore.html', '/games.html', '/virtual-cat.html', '/profile.html'];
+        if (secondaryTabs.includes(path)) {
+          window.location.href = '/feed.html';
+          return;
+        }
+
+        // 4. Root screen: double-tap Back to exit cleanly.
+        const now = Date.now();
+        if (now - lastBackAt < 2000) {
+          if (typeof capApp.exitApp === 'function') capApp.exitApp();
+        } else {
+          lastBackAt = now;
+          this.toast('Press back again to exit');
+        }
+      });
+    }
   },
 
   // Highlights @mentions in comment/caption text. Visual only — since there's
@@ -534,7 +827,7 @@ const Meow = {
         <button class="reaction-trigger pill-btn ${reactions.mine ? 'has-reaction' : ''}" type="button">
           <span class="rx-trigger-emoji">${mineEmoji}</span>
           <span class="rx-trigger-label">${label}</span>
-          ${reactions.total > 0 ? `<span class="reaction-summary">${top ? `<span class="rx-emoji">${top.split('').join('</span><span class="rx-emoji">')}</span>` : ''}</span> <span class="rx-total">${reactions.total}</span>` : ''}
+          ${reactions.total > 0 ? `<span class="reaction-summary">${top ? `<span class="rx-emoji">${Array.from(top).join('</span><span class="rx-emoji">')}</span>` : ''}</span> <span class="rx-total">${reactions.total}</span>` : ''}
         </button>
         <div class="reaction-picker">
           ${Object.entries(this.REACTIONS).map(([type, emoji]) => `
@@ -582,6 +875,7 @@ const Meow = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+  Meow.initNativeApp();
   Meow.renderBlobs();
   Meow.initPawRipple();
   Meow.initTheme();
