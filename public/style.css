@@ -170,12 +170,17 @@ img,svg{ display:block; }
   box-shadow: var(--shadow-tiny);
   transition: box-shadow var(--duration-slow) var(--ease-standard);
 }
-.brand{ display:flex; align-items:center; gap:var(--space-1); font-family:'Baloo 2'; font-weight:700; font-size:var(--fs-title); }
+.brand{ display:flex; align-items:center; gap:var(--space-1); font-family:'Baloo 2'; font-weight:700; font-size:var(--fs-title); white-space:nowrap; }
 .app-nav-links{ display:flex; align-items:center; gap:4px; position:relative; }
 .app-nav-links a, .app-nav-links button{
   font-size:var(--fs-body); font-weight:600; padding:9px var(--space-2); border-radius:var(--radius-full); color:var(--color-text); opacity:.72;
-  background:none; border:none; cursor:pointer; font-family:'Inter'; position:relative; z-index:1;
+  background:none; border:none; cursor:pointer; font-family:'Inter'; position:relative; z-index:1; white-space:nowrap;
   transition: opacity var(--duration-base), color var(--duration-base);
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .brand { font-size: 16.5px; }
+  .app-nav-links { gap: 2px; }
+  .app-nav-links a, .app-nav-links button { font-size: 13px; padding: 7px 10px; }
 }
 .app-nav-links a:hover, .app-nav-links button:hover{ opacity:1; }
 .app-nav-links .active{ opacity:1; }

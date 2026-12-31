@@ -67,6 +67,7 @@
   let serverSyncAvailable = false;
   let bondState = null;
   let previewSpeciesKey = null;
+  let lastSyncAt = 0;
 
   // ==================== Multi-Breed Pixel-Art Sprite Renderer ====================
   const PALETTES = {
@@ -306,6 +307,7 @@
     if (!next) return;
     serverState = next;
     serverSyncAvailable = true;
+    lastSyncAt = Date.now();
     $('vc-sync-banner').hidden = true;
     updateStoredUserCoins(next.fish_coins);
 
@@ -482,7 +484,7 @@
     }).join('');
 
     grid.querySelectorAll('[data-shop-action]').forEach((el) => {
-      el.addEventListener('click', () => {
+      const trigger = () => {
         const action = el.dataset.shopAction;
         const species = el.dataset.species;
         if (action === 'preview') openShopPreview(species);
@@ -491,7 +493,16 @@
         } else if (action === 'room') {
           activateTab('room');
         }
-      });
+      };
+      el.addEventListener('click', trigger);
+      if (el.tagName !== 'BUTTON') {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            trigger();
+          }
+        });
+      }
     });
   }
 
@@ -581,6 +592,26 @@
   $('vc-preview-modal')?.addEventListener('click', (e) => {
     if (e.target.id === 'vc-preview-modal') closeShopPreview();
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && $('vc-preview-modal')?.classList.contains('open')) {
+      closeShopPreview();
+    }
+  });
+
+  // Cross-device live sync: when returning to this browser tab or Android app,
+  // refresh server state so Fish Coins, owned cats, quests, and streaks match.
+  function refreshCrossDeviceState() {
+    if (!serverSyncAvailable || document.hidden) return;
+    if (Date.now() - lastSyncAt < 8000) return;
+    lastSyncAt = Date.now();
+    Meow.api('/api/virtual-cat/state')
+      .then((fresh) => applyServerState(fresh))
+      .catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshCrossDeviceState();
+  });
+  window.addEventListener('focus', refreshCrossDeviceState);
 
   function renderDailyQuests() {
     const listEl = $('vc-quest-list');

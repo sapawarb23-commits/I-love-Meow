@@ -370,3 +370,65 @@ test('Achievements: Best Friends (Bond Lv 5), Meow Master (Cat Lv 10), and Gener
   const afterExtra = await svc.getState('u5', { now: new Date('2026-12-06T19:05:00Z') });
   assert.equal(afterExtra.fish_coins, 465);
 });
+
+test('Cross-device persistence: website and Android clients share identical pets, coins, quests, achievements, and streak', async () => {
+  const db = createIsolatedDb();
+  db.seedUser('u_cross', 1500);
+  const webService = createVirtualCatService(db);
+  const androidService = createVirtualCatService(db);
+  const now = new Date('2026-12-15T09:30:00Z');
+
+  // Device A (Website): buy Orange Tabby (1000), rename, equip Cap, feed, and claim feed quest (+5)
+  await webService.purchasePet('u_cross', 'orange_tabby', { now });
+  await webService.updatePetProfile('u_cross', 'orange_tabby', { name: 'Clementine', accessory: 'cap' }, { now });
+  await webService.recordInteraction('u_cross', { action: 'feed' }, { now }); // unlocks First Purr (+15)
+  await webService.claimDailyQuest('u_cross', 'feed', { now }); // +5
+
+  // Device B (Android): loads state for the same user -> must match 100%
+  const androidView = await androidService.getState('u_cross', { now });
+  assert.equal(androidView.fish_coins, 520); // 1500 - 1000 + 15 + 5
+  assert.equal(androidView.active_species, 'orange_tabby');
+  assert.equal(androidView.pets.length, 2);
+  const activeOnAndroid = androidView.pets.find((p) => p.species_key === 'orange_tabby');
+  assert.equal(activeOnAndroid.name, 'Clementine');
+  assert.equal(activeOnAndroid.accessory, 'cap');
+  assert.equal(androidView.quests.items.find((q) => q.key === 'feed').claimed, true);
+  assert.equal(androidView.achievements.find((a) => a.key === 'vc_first_purr').unlocked, true);
+  assert.equal(androidView.streak.current_streak, 1);
+  assert.equal(androidView.streak.bonded_today, true);
+
+  // Device B cannot duplicate-claim the quest or duplicate-buy the cat already claimed/bought on Device A
+  await assert.rejects(
+    () => androidService.claimDailyQuest('u_cross', 'feed', { now }),
+    (err) => err.code === 'QUEST_ALREADY_CLAIMED'
+  );
+  await assert.rejects(
+    () => androidService.purchasePet('u_cross', 'orange_tabby', { now }),
+    (err) => err.code === 'ALREADY_OWNED'
+  );
+
+  // Device B switches back to Black Mochi -> Device A immediately sees Black Mochi active
+  await androidService.setActivePet('u_cross', 'black', { now });
+  const webRefreshed = await webService.getState('u_cross', { now });
+  assert.equal(webRefreshed.active_species, 'black');
+  assert.equal(webRefreshed.fish_coins, 520);
+
+  // Ledger sum matches net balance change (-1000 + 15 + 5 = -980)
+  const ledgerRows = await db.all('SELECT delta FROM fish_coin_ledger WHERE user_id = ?', ['u_cross']);
+  const netDelta = ledgerRows.reduce((sum, r) => sum + Number(r.delta), 0);
+  assert.equal(1500 + netDelta, 520);
+});
+
+test('Catalogue pricing & milestone integrity match specification', () => {
+  const prices = Object.fromEntries(PET_CATALOG.map((p) => [p.key, p.price]));
+  assert.deepEqual(prices, {
+    black: 0,
+    orange_tabby: 1000,
+    tuxedo: 1500,
+    grey: 2000,
+    calico: 2500,
+    cream_persian: 3000,
+  });
+  const totalDaily = DAILY_QUESTS.reduce((s, q) => s + q.reward, 0);
+  assert.equal(totalDaily, 25);
+});

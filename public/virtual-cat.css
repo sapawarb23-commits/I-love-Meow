@@ -481,6 +481,9 @@
   font-weight: 600;
 }
 
+.vc-sync-banner[hidden] {
+  display: none !important;
+}
 .vc-sync-banner {
   display: flex;
   align-items: flex-start;
@@ -529,15 +532,27 @@
   cursor: pointer;
   flex-shrink: 0;
   box-shadow: var(--shadow-tiny);
-  transition: transform var(--duration-fast) var(--ease-spring), background var(--duration-fast), border-color var(--duration-fast);
+  transition: transform var(--duration-fast) var(--ease-spring), border-color var(--duration-fast);
+}
+.vc-tab:hover:not(.active) {
+  border-color: rgba(255, 145, 77, 0.45);
+  background: var(--color-surface-sunken);
+}
+@media (min-width: 761px) {
+  .vc-tabs {
+    justify-content: center;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 9px;
+  }
 }
 .vc-tab:active {
   transform: scale(0.96);
 }
 .vc-tab.active {
-  background: var(--color-primary);
-  color: #fff;
-  border-color: var(--color-primary);
+  background: var(--color-primary, #FF914D);
+  color: #FFFFFF;
+  border-color: var(--color-primary, #FF914D);
   box-shadow: 0 10px 22px -10px rgba(255, 145, 77, 0.65);
 }
 .vc-tab-dot {
@@ -1112,10 +1127,17 @@
   color: var(--color-text-muted);
   text-transform: uppercase;
 }
+.vc-streak-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
 .vc-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
+  max-width: 420px;
 }
 .vc-cal-day {
   aspect-ratio: 1;
@@ -1214,6 +1236,19 @@
   margin-top: 4px;
 }
 
+@media (max-width: 860px) {
+  .vc-shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .vc-streak-body-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .vc-calendar-grid {
+    max-width: 440px;
+  }
+}
 @media (max-width: 760px) {
   .vc-shop-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
